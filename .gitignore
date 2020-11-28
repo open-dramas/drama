@@ -3,6 +3,9 @@ __pycache__/
 *.py[cod]
 *$py.class
 
+# mypy
+.mypy_cache
+
 # C extensions
 *.so
 
@@ -42,3 +45,6 @@ ipython_config.py
 
 # spyder
 .spyderproject
+
+# Emacs backup files
+*#
