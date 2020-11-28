@@ -1,0 +1,79 @@
+# Mission Parameters for HRWS system
+
+[orbit]
+
+# desired days per cycle [d]
+days_cycle = 12
+
+# number of orbits for repeat
+orbits_nbr = 175
+
+# argument of perigee
+omega_p = 90
+
+# drift in omega_p
+omega_p_dot = 0
+
+# fraction of an orbit period
+starttime = 0.
+
+# orbit calculation time [d]
+timeduration = 12
+
+# Time step [s]
+timestep = 10.
+
+# Orbital type "sunsync" or "repeat"
+type = sunsync
+
+# Local time of ascending node
+ltan = 06:00:00
+
+##################################################
+[productHeader]
+# XML file name for saving
+xsi = http://www.w3.org/2001/XMLSchema-instance
+noNamespaceSchemaLocation = orbitProduct.xsd
+##################################################
+[generalHeader]
+# XML file name for saving
+xmlFileName =  HRWS.xml
+itemName = Reference Orbit Product
+mission = HRWS
+source = DLR
+destination = User
+generationSystem_ver = 1
+generationSystem = " "
+referenceDocument = " "
+revision = 0000.001
+revisionComment = " "
+remark = " "
+
+##################################################
+[orbitHeader]
+# Product
+sensor = PROP
+type = ORB
+# REFC for complementary velocity and REFE for ecef velocity
+accuracy = REFC
+qualityInspection = AUTO_APPROVED
+
+# orbit
+orbitPhase = 1
+orbitCycle = 1
+absOrbit = 1
+relOrbit = 1
+
+# others
+stateVectorRefFrame = WGS84
+stateVectorRefTime = GPS
+nominalStartTimeUTC = 2007-06-15T03:16:42.000000Z
+
+lastLeapSecondUTC = 2015-06-30T23:59:59.000000Z
+leapSecondFlag = 0
+maneuverCounter = 0
+positionAccuracyMargin = 0
+velocityAccuracyMargin = 0
+recProcessingTechnique = Chebyshev
+recPolDegree = 7
+

@@ -1,0 +1,66 @@
+# Sunsync Mission Parameters
+
+[orbit]
+
+# External Parameter file name [should be in same directory]
+xmlFileName =  test_orb.xml
+
+# desired orbit height [m]
+Horb = 514e3
+
+# desired days per cycle [d]
+days_cycle = 11
+
+# number of orbits for repeat
+orbits_nbr = 267
+
+
+[sar]
+
+# 1st near range angle (RL --> negative angle) [deg]
+near_1 = -24.5
+
+# 1st far range angle [deg]
+far_1 =  -43
+   
+# ground range resolution [m]
+gr_res = 1000
+# Carrier frequency
+f0 = 1.25e9 #1.24e9
+[misc]
+
+# For the lat - lon grid [deg] of the points of which compute the deformation
+#
+lat_min=-75.
+lat_max=75.
+lat_res=0.5
+lon_min=-180.
+lon_max=179.
+lon_res= 0.5
+
+# Posting requirement in along-track [m]
+deltax=100.
+
+# Posting requirement in ground-range [m]
+deltagr=100.
+
+# Normalized sigma zero of distributed scatterer (or equivalent RCS of point-like targets) (dB)
+sigma0=-15. 
+
+# Total time of acquisitions (days).
+totalTime=365.
+
+# Inputs to the decorrelation model:
+#  Decorrelation time (days)
+tau=60.
+
+# Coherence at time = 0
+gamma0=0.95
+
+# Coherence at time = inf
+gammaInf=0.15
+
+
+
+
+
