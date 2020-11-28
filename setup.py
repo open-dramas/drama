@@ -5,7 +5,7 @@ with open("README.rst", "r") as fh:
 
 setuptools.setup(
     name="drama",
-    version="0.1.0",
+    version="0.1.1",
     author="Paco Lopez Dekker",
     author_email="F.LopezDekker@tudelft.nl",
     description="Delft Radar Modelling and perfornance Analysis (DRaMA)",
