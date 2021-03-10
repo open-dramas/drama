@@ -669,7 +669,8 @@ def ecef_to_geodetic(coords, inverse=False):
 
 
 def eci_to_ecef(
-        eci: npt.ArrayLike, epoch: Union[datetime, Iterable[datetime]]) -> np.ndarray:
+    eci: npt.ArrayLike, epoch: Union[datetime, Iterable[datetime]]
+) -> np.ndarray:
     """Convert Earth-centered Inertial coordinates to Earth-centered Earth-fixed.
 
     Parameters
@@ -686,6 +687,13 @@ def eci_to_ecef(
     """
     eci = np.atleast_1d(eci)
     epoch = np.atleast_1d(epoch)
+    # r_z will have shape (N, 3, 3) and eci (3,) or (N, 3) so add a
+    r_z = r_eci_to_ecef(epoch)
+    # singleton dimension to eci to allow broadcasting.
+    return np.squeeze(r_z @ eci[..., np.newaxis])
+
+
+def r_eci_to_ecef(epoch: Union[datetime, Iterable[datetime]]) -> np.ndarray:
     # Convert the epoch to Greenwich apparent sidereal time.
     gm_st = Time(epoch).sidereal_time("apparent", "greenwich").radian
     # The angle is negated because R.from_euler() produces a rotation
@@ -693,10 +701,7 @@ def eci_to_ecef(
     # the axes of the ECI frame we are interested in an alias
     # rotation.
     # See https://en.wikipedia.org/wiki/Rotation_matrix#Ambiguities
-    r_z = R.from_euler("z", -gm_st, degrees=False).as_matrix()
-    # r_z will have shape (N, 3, 3) and eci (3,) or (N, 3) so add a
-    # singleton dimension to eci to allow broadcasting.
-    return np.squeeze(r_z @ eci[..., np.newaxis])
+    return R.from_euler("z", -gm_st, degrees=False).as_matrix()
 
 
 def pt_get_intersection_ellipsoid(position, direction):
