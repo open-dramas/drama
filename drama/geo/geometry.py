@@ -36,8 +36,7 @@ class QuickRadarGeometry(object):
         gm_planet=const.gm_earth,
         degrees=False,
     ):
-        """Initialise QuickRadarGeometry.
-        """
+        """Initialise QuickRadarGeometry."""
         self.r_planet = r_planet
         self.gm_planet = gm_planet
         self.h_orb = orbit_height
@@ -318,7 +317,18 @@ class QuickRadarGeometry(object):
         gr2b = interpolate.interp1d(
             gr, b, interp_method, bounds_error=False, fill_value=np.NaN
         )
-        return sr2look, sr2inc, sr2gr, sr2b, sr.max(), gr2look, gr2inc, gr2sr, gr2b, gr.max()
+        return (
+            sr2look,
+            sr2inc,
+            sr2gr,
+            sr2b,
+            sr.max(),
+            gr2look,
+            gr2inc,
+            gr2sr,
+            gr2b,
+            gr.max(),
+        )
 
 
 def inc_to_sr(theta_i, orbit_alt, r_planet=const.r_earth):
@@ -1074,7 +1084,11 @@ def geo_to_zero_doppler(lat, lon, alt, Single_orbData):
             Single_orbData.r_ecef[:, 2],
         )
         ax.plot(
-            r_ecef[:, 0], r_ecef[:, 1], r_ecef[:, 2], linestyle="None", marker="o",
+            r_ecef[:, 0],
+            r_ecef[:, 1],
+            r_ecef[:, 2],
+            linestyle="None",
+            marker="o",
         )
 
     # Compute look angle
