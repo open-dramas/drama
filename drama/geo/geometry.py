@@ -588,7 +588,7 @@ def max_look_angle(orbit_alt, r_planet=const.r_earth):
     return np.arcsin(r_planet / (r_planet + orbit_alt))
 
 
-def ecef_to_geodetic(coords, inverse=False):
+def geodetic_to_ecef(geodetic):
     """convert ecef coords to geodetic or opposite (accurate)
 
     Parameters
@@ -604,68 +604,98 @@ def ecef_to_geodetic(coords, inverse=False):
 
     """
     retrans = False  # flag to return coords with same format
-    if isinstance(coords, list):
-        coords = np.array(coords)
-    if coords.ndim == 1:
-        coords = coords[np.newaxis, :]
-    if not inverse:  # ecef-to-geodetic
-        # convert ecef to eci
-        coords = rot_z(coords, const.omega_earth, True)
-        if coords.shape[1] != 3:
-            coords = coords.T
-            retrans = True
-        a = const.r_equatorial["wgs84"]
-        b = const.r_polar["wgs84"]
-        e = np.sqrt((a ** 2 - b ** 2) / (a ** 2))
-        e_prime = np.sqrt((a ** 2 - b ** 2) / (b ** 2))
-        p = np.sqrt((coords[:, 0] ** 2) + (coords[:, 1] ** 2))
-        theta = np.arctan(coords[:, 2] * a / p / b)
+    if isinstance(geodetic, list):
+        geodetic = np.array(geodetic)
+    if geodetic.ndim == 1:
+        geodetic = geodetic[np.newaxis, :]
+    if geodetic.shape[1] != 3:
+        geodetic = geodetic.T
+        retrans = True
 
-        lon = np.degrees(np.arctan2(coords[:, 1], coords[:, 0]))
-        lat = np.degrees(
-            np.arctan(
-                (coords[:, 2] + ((e_prime ** 2) * b * (np.sin(theta)) ** 3))
-                / (p - ((e ** 2) * a * (np.cos(theta) ** 3)))
-            )
+    a = const.r_equatorial["wgs84"]
+    b = const.r_polar["wgs84"]
+    e = np.sqrt((a ** 2 - b ** 2) / (a ** 2))
+    # Radius of curvature [m]
+    N = a / np.sqrt(1 - (e ** 2) * (np.sin(np.radians(geodetic[:, 0]))) ** 2)
+
+    X = (
+        (N + geodetic[:, 2])
+        * np.cos(np.radians(geodetic[:, 0]))
+        * np.cos(np.radians(geodetic[:, 1]))
+    )
+    Y = (
+        (N + geodetic[:, 2])
+        * np.cos(np.radians(geodetic[:, 0]))
+        * np.sin(np.radians(geodetic[:, 1]))
+    )
+    Z = ((b ** 2) / (a ** 2) * N + geodetic[:, 2]) * np.sin(np.radians(geodetic[:, 0]))
+
+    new_coord0 = np.vstack((X[np.newaxis, :], Y[np.newaxis, :], Z[np.newaxis, :]))
+    # convert  eci to ecef
+
+    # rotational matrix from ECI to ECEF
+    new_geodetic = rot_z(new_coord0, const.omega_earth)
+    if retrans:
+        new_geodetic = new_geodetic.T
+    return new_geodetic.T
+
+
+def ecef_to_geodetic(ecef: npt.ArrayLike) -> np.ndarray:
+    """Convert Earth-centered Earth-fixed coordinates to latitude, longitude and altitude.
+
+    Parameters
+    ----------
+    ecef : npt.ArrayLike
+        ecef -> [x, y, z])
+
+    Returns
+    -------
+    np.ndarray
+        The output coordinates in the geodetic frame.
+        geodetic -> [lat, lon, alt] lat and lon in degrees. The output
+        will have the same shape as the input array. For an N by 3
+        input array of N ECEF coordinates the output will be an N by 3
+        array lat, lon, alt.
+
+    Notes
+    -----
+    Based on Algorithm 12 of_[1] and the closed formula set of section 2.2 of_[2].
+
+    References
+    ----------
+    .. [1] Vallado, D. A (2013). Fundamentals of Astrodynamics and
+    Applications. Microcosm Press, Hawthorn, CA, USA.
+    .. [2] mu-blox AG (1999). Datum Transformations of GPS Positions. Application Note
+    """
+    x = np.atleast_1d(ecef[..., 0])
+    y = np.atleast_1d(ecef[..., 1])
+    z = np.atleast_1d(ecef[..., 2])
+
+    a = const.r_equatorial["wgs84"]
+    b = const.r_polar["wgs84"]
+    
+    e = np.sqrt((a ** 2 - b ** 2) / a ** 2)
+    e_prime = np.sqrt((a ** 2 - b ** 2) / b ** 2)
+    
+    p = np.sqrt(x ** 2 + y ** 2)
+    theta = np.arctan2(z * a, p * b)
+
+    lon = np.arctan2(y, x)
+    lat = np.arctan2(
+            z + ((e_prime ** 2) * b * (np.sin(theta)) ** 3),
+            p - ((e ** 2) * a * (np.cos(theta) ** 3)),
         )
 
-        N = a / np.sqrt(1 - (e ** 2) * (np.sin(np.radians(lat)) ** 2))
-        alt = p / np.cos(np.radians(lat)) - N
+    N = a / np.sqrt(1 - (e ** 2) * (np.sin(lat) ** 2))
+    alt = np.empty_like(lon)
+    alt = p / np.cos(lat) - N
 
-        new_coords = np.hstack(
-            (lat[:, np.newaxis], lon[:, np.newaxis], alt[:, np.newaxis])
-        ).T
-    else:  # geodetic-to-ecef
-        if coords.shape[1] != 3:
-            coords = coords.T
-            retrans = True
-
-        a = const.r_equatorial["wgs84"]
-        b = const.r_polar["wgs84"]
-        e = np.sqrt((a ** 2 - b ** 2) / (a ** 2))
-        # Radius of curvature [m]
-        N = a / np.sqrt(1 - (e ** 2) * (np.sin(np.radians(coords[:, 0]))) ** 2)
-
-        X = (
-            (N + coords[:, 2])
-            * np.cos(np.radians(coords[:, 0]))
-            * np.cos(np.radians(coords[:, 1]))
-        )
-        Y = (
-            (N + coords[:, 2])
-            * np.cos(np.radians(coords[:, 0]))
-            * np.sin(np.radians(coords[:, 1]))
-        )
-        Z = ((b ** 2) / (a ** 2) * N + coords[:, 2]) * np.sin(np.radians(coords[:, 0]))
-
-        new_coord0 = np.vstack((X[np.newaxis, :], Y[np.newaxis, :], Z[np.newaxis, :]))
-        # convert  eci to ecef
-
-        # rotational matrix from ECI to ECEF
-        new_coords = rot_z(new_coord0, const.omega_earth)
-        if retrans:
-            new_coords = new_coords.T
-    return new_coords.T
+    # According to Vallado_[1] the region around the poles by 1 degree is critical
+    critical_value = np.cos(np.deg2rad(89)) - np.cos(np.deg2rad(+90))
+    mask = np.abs(np.cos(lat)) < critical_value
+    alt[mask] = (z / np.sin(lat) - N * (1 - e**2))[mask]
+    geodetic = np.squeeze(np.column_stack((np.rad2deg(lat), np.rad2deg(lon), alt)))
+    return geodetic
 
 
 def eci_to_ecef(
@@ -1057,7 +1087,7 @@ def geo_to_zero_doppler(lat, lon, alt, Single_orbData):
     """
     # point ecef coordinates
     coords_geo = np.array([[lat, lon, alt]])
-    coords_ecef = ecef_to_geodetic(coords_geo, inverse=True)
+    coords_ecef = geodetic_to_ecef(coords_geo)
 
     # Compute distances between point and orbit
     d = np.linalg.norm(Single_orbData.r_ecef - coords_ecef, axis=1)

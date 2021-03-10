@@ -177,7 +177,7 @@ def find_patch(tar_ecef, Single_orbData, parFile, La, wvlength, inc_angle=30,
             swathMidpt = [sw_lat[coords[0] - int(timevec[0]/timestep),
                                  coords[1]],
                           sw_lon_all[coords[0], coords[1]], 0]
-            swathMidpt_ecef = geo.ecef_to_geodetic(swathMidpt, True)
+            swathMidpt_ecef = geo.geodetic_to_ecef(swathMidpt)
 
             r_vec = swathMidpt_ecef - r_ecef_all[centerPt, :]
             r_vec2 = D0_tx[centerPt - int(timevec[0]/timestep), :]
