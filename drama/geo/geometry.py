@@ -1,7 +1,13 @@
 from collections import namedtuple
+from collections.abc import Iterable
+from typing import Union
+from datetime import datetime
 
 import numpy as np
+import numpy.typing as npt
 from scipy import interpolate
+from scipy.spatial.transform import Rotation as R
+from astropy.time import Time
 
 import drama.utils.gohlke_transf as trans
 from drama import constants as const
@@ -662,51 +668,35 @@ def ecef_to_geodetic(coords, inverse=False):
     return new_coords.T
 
 
-def eci_to_ecef(r_var, v_var, t_vec=0, inverse_transform=False):
-    """Converts ECI coordinates to ECEF and vice versa
+def eci_to_ecef(
+        eci: npt.ArrayLike, epoch: Union[datetime, Iterable[datetime]]) -> np.ndarray:
+    """Convert Earth-centered Inertial coordinates to Earth-centered Earth-fixed.
 
     Parameters
     ----------
-    r_var :
-        position vecor [N x 3]
-    v_var :
-        2D velocity vector [N x 3]
-    t_vec :
-        time vector [N, ] (Default value = 0)
-    inverse_transform :
-         (Default value = False)
+    eci : npt.ArrayLike
+        Coordinates in ECI. Accepts both a 1D (of shape (3,)) array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    epoch : Union(datetime, Iterable[datetime])
+        The epoch corresponding to each set of coordinates in UTC. Both date and time must be specified. The number of epochs must match the number of coordinates.
 
     Returns
     -------
-    type
-        converted coordinates
-
+    np.ndarray
+        The input coordinates represented in the ECEF frame.
     """
-
-    if r_var.shape[1] != 3:
-        r_var = r_var.T
-    if t_vec == 0:
-        t_vec = np.zeros(r_var.shape[0])
-
-    # Initialize
-    r_inv = np.zeros(r_var.shape[0])
-    v_inv = np.zeros(r_var.shape[0])
-
-    if inverse_transform:  # ECEF to ECI
-        for k in range(0, r_var.shape[0]):
-            argR = np.rad2deg(const.omega_earth * t_vec[k])
-            r_inv[k, :] = rot_z(r_var[k, :], argR, True)
-            v_inv[k, :] = rot_z(v_var[k, :], argR) + (
-                const.omega_earth * rot_z_prime(r_var[k, :], argR)
-            )
-    else:
-        for k in range(0, r_var.shape[0]):
-            argR = np.rad2deg(const.omega_earth * t_vec[k])
-            r_inv[k, :] = rot_z(r_var[k, :], argR)
-            fact = v_var[k, :] - const.omega_earth * rot_z_prime(r_inv[k, :], argR)
-            v_inv[k, :] = rot_z(fact, argR, True)
-
-    return r_inv, v_inv
+    eci = np.atleast_1d(eci)
+    epoch = np.atleast_1d(epoch)
+    # Convert the epoch to Greenwich apparent sidereal time.
+    gm_st = Time(epoch).sidereal_time("apparent", "greenwich").radian
+    # The angle is negated because R.from_euler() produces a rotation
+    # matrix using the alibi convention but since we want to rotate
+    # the axes of the ECI frame we are interested in an alias
+    # rotation.
+    # See https://en.wikipedia.org/wiki/Rotation_matrix#Ambiguities
+    r_z = R.from_euler("z", -gm_st, degrees=False).as_matrix()
+    # r_z will have shape (N, 3, 3) and eci (3,) or (N, 3) so add a
+    # singleton dimension to eci to allow broadcasting.
+    return np.squeeze(r_z @ eci[..., np.newaxis])
 
 
 def pt_get_intersection_ellipsoid(position, direction):
