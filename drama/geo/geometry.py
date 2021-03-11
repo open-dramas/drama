@@ -663,8 +663,7 @@ def ecef_to_geodetic(ecef: npt.ArrayLike) -> np.ndarray:
 
     References
     ----------
-    .. [1] Vallado, D. A (2013). Fundamentals of Astrodynamics and
-    Applications. Microcosm Press, Hawthorn, CA, USA.
+    .. [1] Vallado DA, McClain WD. Fundamentals of Astrodynamics and Applications. 4th ed. Hawthorne, CA: Microcosm Press; 2013.
     .. [2] mu-blox AG (1999). Datum Transformations of GPS Positions. Application Note
     """
     x = np.atleast_1d(ecef[..., 0])
