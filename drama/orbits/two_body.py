@@ -225,3 +225,93 @@ def orbital_elements_to_rv(
     r_eci = r_3.as_matrix() @ r_pqn
     v_eci = r_3.as_matrix() @ v_pqn
     return StateVector(r_eci, v_eci)
+
+
+def j2_kepler(
+    delta_t: float,
+    a: float,
+    e: float,
+    i: float,
+    raan: float,
+    arg_p: float,
+    true_anomaly: float,
+) -> tuple[float]:
+    """Compute the pertubations of the classical orbital parameters due to J2 and propagate the orbits by `delta_t` seconds.
+
+    Parameters
+    ----------
+    delta_t : float
+        Time by which to propagate the orbit [s].
+    a : float
+        Semi-major axis [m].
+    e : float
+        Eccentricity
+    i : float
+        Inclination [rad].
+    raan : float
+        Right ascension of ascending node [rad].
+    arg_p : float
+        Argument of perigee [rad].
+    true_anomaly : float
+        True anomaly [rad].
+
+    Returns
+    -------
+    tuple[np.ndarray]
+        A named tuple, StateVector, with elements r_eci and v_eci. Each element
+        is an ndarray in cartesian coordinates.
+
+    Notes
+    -----
+    The algorithm is based on Algorithm 65 of Vallado_[1]. We assume that the
+    first and second derivatives of the mean motion are zero. This gives a
+    J2-only solution. Thus we neglect equations that involve these two terms (we
+    do not propagate the semi-major axis nor the eccentricity).
+
+    To esnure that we are on the correct path the code was checked against
+    similar implementations in orbit-propagator by Satellogic SA and
+    SatelliteToolbox.jl by Ronan Arraes Jardim Chagas.
+
+    References
+    ----------
+    .. [1] Vallado DA, McClain WD. Fundamentals of Astrodynamics and
+    Applications. 4th ed. Hawthorne, CA: Microcosm Press; 2013.
+    """
+    mean_motion = np.sqrt(gm_earth / (a ** 3))
+    # semi-latus rectum
+    p = a * (1 - e ** 2)
+    # Ensure that the eccentricity is not less than 0.
+    if e < 0:
+        raise ValueError(
+            f"The eccentricity must be larger than 0. Current value: {e:.3f}."
+        )
+    mean_anomaly_0 = true_anomaly_to_mean(e, true_anomaly)
+    raan_dot = -3 * mean_motion * (r_earth ** 2) * j2 * np.cos(i) / (2 * p ** 2)
+    arg_p_dot = (
+        3 / 4 * mean_motion * j2 * ((r_earth / p) ** 2) * (4.0 - 5.0 * (np.sin(i)) ** 2)
+    )
+    # Propagate Ω and ω by Δt.
+    raan = (raan + raan_dot * delta_t) % (2 * np.pi)
+    arg_p = (arg_p + arg_p_dot * delta_t) % (2 * np.pi)
+    # Credit to SatelliteToolbox.jl. In the source code the developer correctly
+    # notes that in the peudocode that the book provides the first time
+    # derivative of the mean anomaly is not included despite the fact that it is
+    # not equal to zero (see equation 9-41). So we include both the contribution
+    # of of the time derivative of the mean anomaly and of the mean motion.
+    mean_anomaly_dot_0 = (
+        -3
+        * mean_motion
+        * r_earth ** 2
+        * j2
+        * np.sqrt(1 - e ** 2)
+        / (4 * p ** 2)
+        * (3 * np.sin(i) ** 2 - 2)
+    )
+    # Propagate the anomaly to t_0 + Δt.
+    mean_anomaly = (mean_anomaly_0 + (mean_anomaly_dot_0 + mean_motion) * delta_t) % (
+        2 * np.pi
+    )
+    true_anomaly = mean_anomaly_to_true(e, mean_anomaly)
+
+    # Compute the position and velocity in ECI.
+    return orbital_elements_to_rv(a, e, i, raan, arg_p, true_anomaly)
