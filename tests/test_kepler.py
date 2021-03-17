@@ -113,7 +113,7 @@ class TestJ2_Keppler(unittest.TestCase):
         arg_p = np.deg2rad(83.1844)
         true_anomaly = np.deg2rad(276.9353)
         delta_t = 3 * 3600  # 3 hours
-        r_eci, v_eci = d_two_body.j2_kepler(delta_t, a, e, i, raan, arg_p, true_anomaly)
+        ((r_eci, v_eci), _) = d_two_body.j2_kepler(delta_t, a, e, i, raan, arg_p, true_anomaly)
 
         r_eci_expected = np.array([1.503903, 2.855701, -6.295605]) * 1e3  # in km
         v_eci_expected = np.array([5.028346, 4.523710, 3.253772])  # in km/s
