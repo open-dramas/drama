@@ -10,7 +10,8 @@ from drama import constants as const
 from drama.geo import geometry as geo
 from drama.io import cfg
 from drama.orbits import sunsync_orbit as sso
-from drama.utils import misc as misc
+import drama.orbits.two_body as d_two_body
+from drama.utils import misc
 
 
 # from drama.orbits import repeat_design as rd
@@ -59,6 +60,8 @@ class KeplerianOrbit(object):
         i,
         omega,
         asc_node=0.0,
+        mean_anomaly=0,
+        epoch=datetime.datetime(2021, 1, 1),
         accuracy=1e-08,
         r_planet=const.r_earth,
         gm_planet=const.gm_earth,
@@ -79,6 +82,8 @@ class KeplerianOrbit(object):
         self.i = i
         self.omega = omega
         self.asc_node = asc_node
+        self.mean_anomaly = mean_anomaly
+        self.epoch = epoch
         self.accuracy = accuracy
         self.r_planet = r_planet
         self.gm_planet = gm_planet
@@ -336,167 +341,49 @@ class KeplerianOrbit(object):
 
         timeduration = self.interval  # timeduration in seconds
         # get 5 more values for calc. velocity etc.
-        offset = 3
+        offset = 0
         starttime = self.starttime
         timestep = self.timestep
         omega_per_dot = self.omega_per_dot
         tottime = starttime - (offset * timestep)
-        numpoints = (
-            int(np.ceil(timeduration / timestep)) + offset
-        )  # extra values
+        numpoints = int(np.ceil(timeduration / timestep)) + offset  # extra values
         timevec = np.arange(numpoints) * timestep + tottime
 
-        # solve angle with Newtonian algorithm for each point
-        # ascending node and argument of perigee after adding orbital
-        # pertubation effects
-        omega_rad = omega_rad0 + omega_per_dot * timevec
-
-        # Mean anomaly; changes by 360 degrees during one revolution
-        M = np.mod((self.n0 * timevec), (2.0 * np.pi))
-        Ep = M  # Previous eccentric anomaly (here initial state)
-        delta_E = np.ones(numpoints)
-        # Eccentric anomaly difference (to check convergence)
-
-        # check for convergence
-        while delta_E.max() >= self.accuracy:
-            # Eccentric Anomaly of next state
-            En = Ep - (
-                (Ep - (self.e * np.sin(Ep)) - M) / (1.0 - (self.e * np.cos(Ep)))
+        # convert the initial mean anomaly to true
+        true_anomaly_0 = d_two_body.mean_anomaly_to_true(self.e, self.mean_anomaly)
+        reci = np.zeros((timevec.size, 3))
+        veci = np.zeros_like(reci)
+        orbital_parameters = []
+        # propagate the orbit by timevec
+        # ((reci, veci), orbital_parameters) = d_two_body.j2_kepler(
+        #     timevec, self.a, self.e, i_rad, asc_node_rad0, omega_rad0, true_anomaly_0
+        # )
+        d_two_body.j2_kepler(
+                timevec, self.a, self.e, i_rad, asc_node_rad0, omega_rad0, true_anomaly_0)
+        for (i, t) in np.ndenumerate(timevec):
+            ((r, v), o_p) = d_two_body.j2_kepler(
+                t, self.a, self.e, i_rad, asc_node_rad0, omega_rad0, true_anomaly_0
             )
-            # Update difference
-            delta_E = np.abs(En - Ep)
-            Ep = En
+            reci[i] = r
+            veci[i] = v
+            orbital_parameters.append(o_p)
 
-        # true anomaly
-        true_anom = np.arctan2(
-            (np.sqrt(1.0 - (self.e ** 2.0)) * np.sin(En)), (np.cos(En) - self.e)
+        # find the epochs that correspond to each Δt in timevec
+        epochs = np.datetime64(self.epoch) + timevec.astype(dtype="timedelta64[s]")
+        recf = geo.eci_to_ecef(reci, epochs)
+        # account for the rotation of the earth when
+        vecf = geo.eci_to_ecef(veci, epochs) - np.cross(
+            np.array([0, 0, omega_earth]), recf
         )
-
-        AE = En  # Eccentric Anomaly
-        AM = M  # Mean anomaly
-
-        u_all = np.mod((omega_rad + AM), (2.0 * np.pi))
-
-        # orbit radius
-        r = (
-            self.a
-            * (1.0 - (self.e ** 2.0))
-            / (1.0 + (self.e * np.cos(true_anom)))
-        )
-
-        asc_node_ = self.asc_node + timevec * self.asc_node_dot  # [deg]
-
-        # Finding Velociy
-        asc_node_rad2 = np.deg2rad(asc_node_)
-        f = np.sqrt(const.gm_earth * self.a) / (
-            self.a * (1.0 - self.e * np.cos(true_anom))
-        )
-
-        # unit vector pointing towards the perigee
-        P = np.array(
-            [
-                [
-                    np.cos(omega_rad0) * np.cos(asc_node_rad2)
-                    - np.sin(omega_rad0) * np.cos(i_rad) * np.sin(asc_node_rad2)
-                ],
-                [
-                    np.cos(omega_rad0) * np.sin(asc_node_rad2)
-                    + np.sin(omega_rad0) * np.cos(i_rad) * np.cos(asc_node_rad2)
-                ],
-                [
-                    np.sin(omega_rad0)
-                    * np.sin(i_rad)
-                    * np.ones(len(asc_node_rad2))
-                ],
-            ],
-            dtype="float",
-        )
-
-        # unit vector corresponding to true anomaly of 90 degrees
-        Q = np.array(
-            [
-                [
-                    -np.sin(omega_rad0) * np.cos(asc_node_rad2)
-                    - np.cos(omega_rad0) * np.cos(i_rad) * np.sin(asc_node_rad2)
-                ],
-                [
-                    -np.sin(omega_rad0) * np.sin(asc_node_rad2)
-                    + np.cos(omega_rad0) * np.cos(i_rad) * np.cos(asc_node_rad2)
-                ],
-                [
-                    np.cos(omega_rad0)
-                    * np.sin(i_rad)
-                    * np.ones(len(asc_node_rad2))
-                ],
-            ],
-            dtype="float",
-        )
-
-        # Velocity vector ECI
-        veci = -f * (
-            (np.sin(true_anom)) * P
-            - np.sqrt(1 - self.e ** 2) * np.cos(true_anom) * Q
-        )
-        veci = veci.reshape(3, timevec.shape[0]).T
-
-        # Position vector ECI
-        reci = (
-            self.a * (np.cos(true_anom) - self.e) * P
-            + self.a * np.sqrt(1 - self.e ** 2) * np.sin(true_anom) * Q
-        )
-        reci = reci.reshape(3, timevec.shape[0]).T
-
-        # rotate velocity vector:
-        ang_tmp = np.rad2deg(omega_earth * (timevec + self.offset_time))
-        velocity_vec = geo.rot_z(veci, ang_tmp).T
-
-        # declination (gamma)
-        latitude = np.arctan(
-            reci[:, 2] / (np.sqrt((reci[:, 0] ** 2.0) + (reci[:, 1] ** 2.0)))
-        )
-        # PLD now I am going to find the time of ascending node
-        if self.adjust_ascending_node:
-            ## This assumes that timevec is long enough to include the ascending node
-            eq_cross_ind = np.where(
-                np.logical_and(latitude[1:] >= 0, latitude[0:-1] < 0)
-            )
-            if eq_cross_ind[0].size == 0:
-                print(
-                    "calc_orbit: No ascending node could be found, the time vector was probably to short"
-                )
-                dt_asc_node = 0
-            else:
-                dt_asc_node = timevec[eq_cross_ind[0][0]]  # - timevec[0]
-
-        # rotate position and velocity vectors to ECEF reference frame
-        alpha = (self.offset_time - dt_asc_node) * omega_earth
-        argR = np.rad2deg(omega_earth * timevec + alpha)
-        recf = geo.rot_z(reci, argR).T
-        vecf = (
-            geo.rot_z(veci, argR).T
-            + omega_earth * geo.rot_z_prime(reci, argR).T
-        )
-
-        # right ascension (alpha)
-        longitude = np.arctan2(reci[:, 1], reci[:, 0])
-
-        # Due to earth rotation: modify longitude
-        longitude = longitude - omega_earth * (
-            timevec + self.offset_time - dt_asc_node
-        )
-
-        # To ensure that longitude lies within valid range
-        longitude = np.arctan2(np.sin(longitude), np.cos(longitude))
-
-        # Outputs
-        lon_arr = np.rad2deg(longitude)
-        lat_arr = np.rad2deg(latitude)
+        llh = geo.ecef_to_geodetic(recf)
+        lat_arr = llh[:, 0]
+        lon_arr = llh[:, 1]
+        altitude = llh[:, 2]
 
         # geocentric distance
-        r_abs = np.sqrt(
-            reci[:, 0] ** 2.0 + reci[:, 1] ** 2.0 + reci[:, 2] ** 2.0
-        )
-
+        r_abs = np.sqrt(reci[:, 0] ** 2.0 + reci[:, 1] ** 2.0 + reci[:, 2] ** 2.0)
+        t_a_array = np.array([o.true_anomaly for o in orbital_parameters])
+        r = self.a * (1 - (self.e ** 2)) / (1 + (self.e * np.cos(t_a_array)))
         # absolute velocity relative to Earth
         vel_abs = np.sqrt(const.gm_earth * (2.0 / r_abs - 1.0 / self.a))
 
@@ -506,13 +393,14 @@ class KeplerianOrbit(object):
         reci = reci[offset:, :]
         recf = recf[offset:, :]
         veci = veci[offset:, :]
-        vecf = vecf[offset:, :]
-        velocity_vec = velocity_vec[offset:, :]
+        # velocity_vec = velocity_vec[offset:, :]
+        AE = d_two_body.true_anomaly_to_eccentric(self.e, t_a_array)
         AE = AE[offset:]
+        AM = d_two_body.true_anomaly_to_mean(self.e, t_a_array)
+        u_all = np.array([o.arg_p + m for (o, m) in zip(orbital_parameters, AM)])
         AM = AM[offset:]
         vel_abs = vel_abs[offset:]
         r_abs = r_abs[offset:]
-        true_anom = true_anom[offset:]
         u_all = u_all[offset:]
         r_all = r[offset:]
         lon_arr = lon_arr[offset:]
@@ -526,12 +414,11 @@ class KeplerianOrbit(object):
         self.AM = AM
         self.vel_abs = vel_abs
         self.r_abs = r_abs
-        self.anomaly = np.degrees(true_anom)
+        self.anomaly = np.rad2deg(t_a_array[offset:])
         self.u_all = u_all
         self.r_all = r_all
         self.lon_arr = lon_arr
         self.lat_att = lat_arr
-        self.velocity_vec = velocity_vec
 
 
 class SingleOrbit(object):
@@ -622,6 +509,8 @@ class SingleOrbit(object):
         # self.t_orb = None
         # Compute orbit. This is encapsulated in a private function to allow extending to external orbits
         self.asc_node = self.conf.orbit.asc_node
+        self.epoch = self.conf.orbit.epoch
+        self.mean_anomaly_0 = np.deg2rad(self.conf.orbit.mean_anomaly)  # in degrees
         self.__calc_orbit()
 
     @property
@@ -685,50 +574,87 @@ class SingleOrbit(object):
         n0 = np.sqrt(const.gm_earth / (a ** 3))  # mean motion
         orbit_period = 2 * np.pi / n0  # orbital period [s]
         self.t_orb = orbit_period
-        timeduration = orbit_period + self.starttime  # [s]
+        timeduration = 2.1 * orbit_period + self.starttime  # [s]
+        dao = np.radians(self.comp_dasc_node) * a
+        if (self.companion_delay != 0) or (dao != 0):
+            self.companion = True
+            ref_orb = KeplerianOrbit(
+                e,
+                a,
+                i,
+                omega,
+                asc_node=self.asc_node,
+                mean_anomaly=self.mean_anomaly_0,
+                epoch=dateutil.parser.parse(self.conf.orbit.epoch),
+                interval=timeduration,
+                timestep=self.timestep,
+                starttime=self.starttime,
+                perigee_drift=self.perigee_drift,
+            )
+            # asc_node_c = (
+            #     self.asc_node
+            #     - self.companion_delay * 360 / 86400
+            #     + np.degrees(dao / a)
+            # )
+            # self.asc_node_c = asc_node_c
+        else:
+            self.companion = False
+            # self.asc_node_c = self.asc_node
+        self.mean_anomaly_0 = (
+            self.mean_anomaly_0 + self.companion_delay / self.t_orb * 2 * np.pi
+        )
+        self.asc_node_c = self.asc_node
         keporb = KeplerianOrbit(
             e,
             a,
             i,
             omega,
             asc_node=self.asc_node,
+            mean_anomaly=self.mean_anomaly_0,
+            epoch=dateutil.parser.parse(self.conf.orbit.epoch),
             interval=timeduration,
             timestep=self.timestep,
             starttime=self.starttime,
             perigee_drift=self.perigee_drift,
         )
-        keporb.interval = keporb.period * 2  # just to be save
-        anomaly0 = np.angle(np.exp(1j * np.radians(keporb.omega))) / (
-            2 * np.pi
-        )  # in cycles
-        keporb.starttime = -keporb.period * (0.4 + anomaly0)
         self.keporb = keporb
-        dao = np.radians(self.comp_dasc_node) * a
-
-        if (self.companion_delay != 0) or (dao != 0):
-            self.companion = True
-            asc_node_c = (
-                self.asc_node
-                - self.companion_delay * 360 / 86400
-                + np.degrees(dao / a)
-            )
+        # keporb.interval = keporb.period * 2  # just to be save
+        # anomaly0 = np.angle(np.exp(1j * np.radians(keporb.omega))) / (
+        #     2 * np.pi
+        # )  # in cycles
+        # keporb.starttime = -keporb.period * (0.4 + anomaly0)
+        if self.companion:
+            v_indices = misc.asc_desc(ref_orb.vecf)
         else:
-            self.companion = False
-            asc_node_c = self.asc_node
-        self.asc_node_c = asc_node_c
-        v_indices = misc.asc_desc(keporb.vecf)
+            v_indices = misc.asc_desc(keporb.vecf)
         asc_idx = v_indices.asc_idx
         desc_idx = v_indices.desc_idx
-        self._timevec = keporb.timevec[asc_idx[0, 0] : asc_idx[1, 0]]
-        self.asc_idx = asc_idx[0] - asc_idx[0, 0]
-        self.desc_idx = desc_idx[1] - asc_idx[0, 0]
-        if self.companion:
-            keporb.asc_node = self.asc_node_c
-            keporb.starttime = (
-                -keporb.period * (0.4 + anomaly0) - self.companion_delay
-            )
-        self.r_ecef = keporb.recf[asc_idx[0, 0] : asc_idx[1, 0]]
-        self._v_ecef = keporb.vecf[asc_idx[0, 0] : asc_idx[1, 0]]
+        if asc_idx.shape[0] == desc_idx.shape[0]:
+            asc_indices_one_orbit = (asc_idx[0, 0], asc_idx[0, 1])
+            if asc_idx[0, 0] == 0:
+                desc_indices_one_orbit = (desc_idx[0, 0], desc_idx[0, 1])
+            else:
+                desc_indices_one_orbit = (desc_idx[1, 0], desc_idx[1, 1])
+        else:
+            desc_indices_one_orbit = (desc_idx[1, 0], desc_idx[1, 1])
+            if asc_idx.shape[0] > desc_idx.shape[0]:
+                asc_indices_one_orbit = (asc_idx[1, 0], asc_idx[1, 1])
+            elif asc_idx.shape[0] < desc_idx.shape[0]:
+                asc_indices_one_orbit = (asc_idx[0, 0], asc_idx[0, 1])
+
+
+        self._timevec = keporb.timevec[slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1]+1)]
+        self.asc_idx = np.array(asc_indices_one_orbit) - asc_indices_one_orbit[0]
+        self.desc_idx = np.array(desc_indices_one_orbit) - asc_indices_one_orbit[0]
+        # if self.companion:
+        #     # keporb.asc_node = self.asc_node_c
+        #     keporb.starttime = (
+        #         -keporb.period * (0.4 + anomaly0) - self.companion_delay
+        #     )
+        self.r_ecef = keporb.recf[slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])]
+        self._v_ecef = keporb.vecf[slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])]
+        self.lon_arr = keporb.lon_arr[slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])]
+        self.lat_att = keporb.lat_att[slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])]
         self.T0 = self.T0 + datetime.timedelta(seconds=self._timevec[0])
         self._timevec = self._timevec - self._timevec[0]
         self.results = Orbit(
