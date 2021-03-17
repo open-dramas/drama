@@ -2,6 +2,7 @@
 """
 from __future__ import annotations
 from collections import namedtuple
+from dataclasses import dataclass
 
 import numpy as np
 import numpy.typing as npt
@@ -11,6 +12,18 @@ from drama.constants import gm_earth, r_earth, j2
 
 StateVector = namedtuple("StateVector", ["r_eci", "v_eci"])
 
+
+@dataclass
+class OrbitParameters:
+    """Data structure for keeping track of the classical orbital elements. Units
+    are s, m and rad."""
+    delta_t: float | np.ndarray
+    a: float | np.ndarray
+    e: float | np.ndarray
+    i: float | np.ndarray
+    raan: float | np.ndarray
+    arg_p: float | np.ndarray
+    true_anomaly: float | np.ndarray
 
 def true_anomaly_to_eccentric(
     e: float | np.ndarray, true_anomaly: float | np.ndarray
@@ -314,4 +327,4 @@ def j2_kepler(
     true_anomaly = mean_anomaly_to_true(e, mean_anomaly)
 
     # Compute the position and velocity in ECI.
-    return orbital_elements_to_rv(a, e, i, raan, arg_p, true_anomaly)
+    return (orbital_elements_to_rv(a, e, i, raan, arg_p, true_anomaly), OrbitParameters(delta_t, a, e, i, raan, arg_p, true_anomaly))
