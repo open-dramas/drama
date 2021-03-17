@@ -1,8 +1,9 @@
+"""Classes to handle classical orbits"""
 from collections import namedtuple
 import datetime
 import copy
-
 import dateutil.parser
+
 import numpy as np
 from scipy import interpolate
 
@@ -207,38 +208,21 @@ class KeplerianOrbit(object):
         j4 = const.j4
 
         i_rad = np.deg2rad(self.i)
-        n = np.sqrt(
-            gm_earth / (self.a ** 3)
-        )  # angular velocity, mean motion [rad/s]
+        n = np.sqrt(gm_earth / (self.a ** 3))  # angular velocity, mean motion [rad/s]
         p = self.a * (1 - self.e ** 2)  # semi-latus rectum
 
         if accuracy == "j2":
-            asc_node_dot = (
-                -3 * n * (r_earth ** 2) * j2 * np.cos(i_rad) / (2 * p ** 2)
-            )
+            asc_node_dot = -3 * n * (r_earth ** 2) * j2 * np.cos(i_rad) / (2 * p ** 2)
 
         else:
             t1 = -3 * n * (r_earth ** 2) * j2 * np.cos(i_rad) / (2 * p ** 2)
 
             t2 = (
-                3
-                * n
-                * (r_earth ** 4)
-                * (j2 ** 2)
-                * np.cos(i_rad)
-                / (32.0 * p ** 4)
-            ) * (
-                12
-                - 4 * self.e ** 2
-                - (80 + 5 * self.e ** 2) * (np.sin(i_rad) ** 2)
-            )
+                3 * n * (r_earth ** 4) * (j2 ** 2) * np.cos(i_rad) / (32.0 * p ** 4)
+            ) * (12 - 4 * self.e ** 2 - (80 + 5 * self.e ** 2) * (np.sin(i_rad) ** 2))
 
-            t3 = (
-                15 * n * (r_earth ** 4) * j4 * np.cos(i_rad) / (32.0 * p ** 4)
-            ) * (
-                8
-                + 12 * self.e ** 2
-                - (14 + 21 * self.e ** 2) * (np.sin(i_rad) ** 2)
+            t3 = (15 * n * (r_earth ** 4) * j4 * np.cos(i_rad) / (32.0 * p ** 4)) * (
+                8 + 12 * self.e ** 2 - (14 + 21 * self.e ** 2) * (np.sin(i_rad) ** 2)
             )
             asc_node_dot = t1 + t2 + t3
         return asc_node_dot
@@ -359,7 +343,8 @@ class KeplerianOrbit(object):
         #     timevec, self.a, self.e, i_rad, asc_node_rad0, omega_rad0, true_anomaly_0
         # )
         d_two_body.j2_kepler(
-                timevec, self.a, self.e, i_rad, asc_node_rad0, omega_rad0, true_anomaly_0)
+            timevec, self.a, self.e, i_rad, asc_node_rad0, omega_rad0, true_anomaly_0
+        )
         for (i, t) in np.ndenumerate(timevec):
             ((r, v), o_p) = d_two_body.j2_kepler(
                 t, self.a, self.e, i_rad, asc_node_rad0, omega_rad0, true_anomaly_0
@@ -525,9 +510,7 @@ class SingleOrbit(object):
     @track_direction.setter
     def track_direction(self, value):
         if value not in {"ascending", "descending", "complete"}:
-            raise ValueError(
-                "Possible values: 'ascending', 'descending', 'complete'"
-            )
+            raise ValueError("Possible values: 'ascending', 'descending', 'complete'")
         self._track_direction = value
 
     @property
@@ -642,8 +625,9 @@ class SingleOrbit(object):
             elif asc_idx.shape[0] < desc_idx.shape[0]:
                 asc_indices_one_orbit = (asc_idx[0, 0], asc_idx[0, 1])
 
-
-        self._timevec = keporb.timevec[slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1]+1)]
+        self._timevec = keporb.timevec[
+            slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1] + 1)
+        ]
         self.asc_idx = np.array(asc_indices_one_orbit) - asc_indices_one_orbit[0]
         self.desc_idx = np.array(desc_indices_one_orbit) - asc_indices_one_orbit[0]
         # if self.companion:
@@ -651,10 +635,18 @@ class SingleOrbit(object):
         #     keporb.starttime = (
         #         -keporb.period * (0.4 + anomaly0) - self.companion_delay
         #     )
-        self.r_ecef = keporb.recf[slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])]
-        self._v_ecef = keporb.vecf[slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])]
-        self.lon_arr = keporb.lon_arr[slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])]
-        self.lat_att = keporb.lat_att[slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])]
+        self.r_ecef = keporb.recf[
+            slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
+        ]
+        self._v_ecef = keporb.vecf[
+            slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
+        ]
+        self.lon_arr = keporb.lon_arr[
+            slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
+        ]
+        self.lat_att = keporb.lat_att[
+            slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
+        ]
         self.T0 = self.T0 + datetime.timedelta(seconds=self._timevec[0])
         self._timevec = self._timevec - self._timevec[0]
         self.results = Orbit(
@@ -684,19 +676,23 @@ class SingleOrbit(object):
         latus_rectum = self.a * (1 - self.e ** 2)  # semi-latus rectum
         delta_ascending_node = (
             -3
-            * np.pi * (const.j2 * radius_planet ** 2)
-            * np.cos(i_rad) / (latus_rectum ** 2)
+            * np.pi
+            * (const.j2 * radius_planet ** 2)
+            * np.cos(i_rad)
+            / (latus_rectum ** 2)
         )
         # Only uncomment the following print statements for debugging
-        #print('before rotation of the Earth', np.rad2deg(delta_ascending_node))
+        # print('before rotation of the Earth', np.rad2deg(delta_ascending_node))
 
         # subtract the the rotation of the Earth from the angular
         # precession
-        delta_ascending_node = delta_ascending_node - (self.Torb * 3600 * const.omega_earth)
+        delta_ascending_node = delta_ascending_node - (
+            self.Torb * 3600 * const.omega_earth
+        )
 
-        #print('after rotation of the Earth', np.rad2deg(delta_ascending_node))
-        #print('orbital period is ', self.Torb * 60)
-        #print('in orbit ', self.n_current_orbit)
+        # print('after rotation of the Earth', np.rad2deg(delta_ascending_node))
+        # print('orbital period is ', self.Torb * 60)
+        # print('in orbit ', self.n_current_orbit)
         return delta_ascending_node
 
     def interp_orbit(self, t):
@@ -714,24 +710,12 @@ class SingleOrbit(object):
             interpolated r_ecef, interpolated v_ecef
 
         """
-        r_x_interp = interpolate.interp1d(
-            self.timevec, self.r_ecef[:, 0], kind="cubic"
-        )
-        r_y_interp = interpolate.interp1d(
-            self.timevec, self.r_ecef[:, 1], kind="cubic"
-        )
-        r_z_interp = interpolate.interp1d(
-            self.timevec, self.r_ecef[:, 2], kind="cubic"
-        )
-        v_x_interp = interpolate.interp1d(
-            self.timevec, self.v_ecef[:, 0], kind="cubic"
-        )
-        v_y_interp = interpolate.interp1d(
-            self.timevec, self.v_ecef[:, 1], kind="cubic"
-        )
-        v_z_interp = interpolate.interp1d(
-            self.timevec, self.v_ecef[:, 2], kind="cubic"
-        )
+        r_x_interp = interpolate.interp1d(self.timevec, self.r_ecef[:, 0], kind="cubic")
+        r_y_interp = interpolate.interp1d(self.timevec, self.r_ecef[:, 1], kind="cubic")
+        r_z_interp = interpolate.interp1d(self.timevec, self.r_ecef[:, 2], kind="cubic")
+        v_x_interp = interpolate.interp1d(self.timevec, self.v_ecef[:, 0], kind="cubic")
+        v_y_interp = interpolate.interp1d(self.timevec, self.v_ecef[:, 1], kind="cubic")
+        v_z_interp = interpolate.interp1d(self.timevec, self.v_ecef[:, 2], kind="cubic")
 
         r_ecef_int = np.array([r_x_interp(t), r_y_interp(t), r_z_interp(t)]).T
         v_ecef_int = np.array([v_x_interp(t), v_y_interp(t), v_z_interp(t)]).T
