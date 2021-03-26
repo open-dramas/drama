@@ -339,12 +339,6 @@ class KeplerianOrbit(object):
         veci = np.zeros_like(reci)
         orbital_parameters = []
         # propagate the orbit by timevec
-        # ((reci, veci), orbital_parameters) = d_two_body.j2_kepler(
-        #     timevec, self.a, self.e, i_rad, asc_node_rad0, omega_rad0, true_anomaly_0
-        # )
-        d_two_body.j2_kepler(
-            timevec, self.a, self.e, i_rad, asc_node_rad0, omega_rad0, true_anomaly_0
-        )
         for (i, t) in np.ndenumerate(timevec):
             ((r, v), o_p) = d_two_body.j2_kepler(
                 t, self.a, self.e, i_rad, asc_node_rad0, omega_rad0, true_anomaly_0
