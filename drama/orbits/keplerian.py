@@ -324,7 +324,7 @@ class KeplerianOrbit(object):
         )
 
         timeduration = self.interval  # timeduration in seconds
-        # get 5 more values for calc. velocity etc.
+
         offset = 0
         starttime = self.starttime
         timestep = self.timestep
@@ -372,7 +372,7 @@ class KeplerianOrbit(object):
         reci = reci[offset:, :]
         recf = recf[offset:, :]
         veci = veci[offset:, :]
-        # velocity_vec = velocity_vec[offset:, :]
+
         AE = d_two_body.true_anomaly_to_eccentric(self.e, t_a_array)
         AE = AE[offset:]
         AM = d_two_body.true_anomaly_to_mean(self.e, t_a_array)
@@ -474,18 +474,10 @@ class SingleOrbit(object):
         self.perigee_drift = perigee_drift
         self.comp_dasc_node = comp_dasc_node
         self.companion_delay = companion_delay
-        # The following variables are set in __calc_orbit(), they
-        # don't need to be initialised here.
-        # self.companion = False
-        # self.asc_node_c = 0
-        # self._timevec = None
-        # self.asc_idx = None
-        # self.desc_idx = None
-        # self.r_ecef = None
-        # self._v_ecef = None
+
         self.timestep = self.conf.orbit.timestep  # [s]
         self.starttime = 0
-        # self.t_orb = None
+
         # Compute orbit. This is encapsulated in a private function to allow extending to external orbits
         self.asc_node = self.conf.orbit.asc_node
         self.epoch = self.conf.orbit.epoch
@@ -577,15 +569,8 @@ class SingleOrbit(object):
                 starttime=self.starttime,
                 perigee_drift=self.perigee_drift,
             )
-            # asc_node_c = (
-            #     self.asc_node
-            #     - self.companion_delay * 360 / 86400
-            #     + np.degrees(dao / a)
-            # )
-            # self.asc_node_c = asc_node_c
         else:
             self.companion = False
-            # self.asc_node_c = self.asc_node
         self.mean_anomaly_0 = (
             self.mean_anomaly_0 + self.companion_delay / self.t_orb * 2 * np.pi
         )
@@ -604,11 +589,6 @@ class SingleOrbit(object):
             perigee_drift=self.perigee_drift,
         )
         self.keporb = keporb
-        # keporb.interval = keporb.period * 2  # just to be save
-        # anomaly0 = np.angle(np.exp(1j * np.radians(keporb.omega))) / (
-        #     2 * np.pi
-        # )  # in cycles
-        # keporb.starttime = -keporb.period * (0.4 + anomaly0)
         if self.companion:
             v_indices = misc.asc_desc(ref_orb.vecf)
         else:
@@ -633,11 +613,6 @@ class SingleOrbit(object):
         ]
         self.asc_idx = np.array(asc_indices_one_orbit) - asc_indices_one_orbit[0]
         self.desc_idx = np.array(desc_indices_one_orbit) - asc_indices_one_orbit[0]
-        # if self.companion:
-        #     # keporb.asc_node = self.asc_node_c
-        #     keporb.starttime = (
-        #         -keporb.period * (0.4 + anomaly0) - self.companion_delay
-        #     )
         self._r_ecef = keporb.recf[
             slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
         ]
