@@ -508,6 +508,15 @@ class SingleOrbit(object):
         self._track_direction = value
 
     @property
+    def r_ecef(self):
+        if self._track_direction == "complete":
+            return self._r_ecef
+        elif self._track_direction == "ascending":
+            return self._r_ecef[self.asc_idx[0] : (self.asc_idx[1] + 1), :]
+        else:
+            return self._r_ecef[self.desc_idx[0] : (self.desc_idx[1] + 1), :]
+
+    @property
     def v_ecef(self):
         if self._track_direction == "complete":
             return self._v_ecef
@@ -629,7 +638,7 @@ class SingleOrbit(object):
         #     keporb.starttime = (
         #         -keporb.period * (0.4 + anomaly0) - self.companion_delay
         #     )
-        self.r_ecef = keporb.recf[
+        self._r_ecef = keporb.recf[
             slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
         ]
         self._v_ecef = keporb.vecf[
