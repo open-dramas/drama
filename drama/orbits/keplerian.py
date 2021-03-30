@@ -125,7 +125,7 @@ class KeplerianOrbit(object):
         self.u_all = None
         self.r_all = None
         self.lon_arr = None
-        self.lat_att = None
+        self.lat_arr = None
         self.velocity_vec = None
         self.__init_done = True
         self.__calc_orb()
@@ -397,7 +397,7 @@ class KeplerianOrbit(object):
         self.u_all = u_all
         self.r_all = r_all
         self.lon_arr = lon_arr
-        self.lat_att = lat_arr
+        self.lat_arr = lat_arr
 
 
 class SingleOrbit(object):
@@ -647,7 +647,7 @@ class SingleOrbit(object):
         self.lon_arr = keporb.lon_arr[
             slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
         ]
-        self.lat_att = keporb.lat_att[
+        self.lat_arr = keporb.lat_arr[
             slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
         ]
         self.T0 = self.T0 + datetime.timedelta(seconds=self._timevec[0])
