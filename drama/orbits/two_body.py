@@ -19,6 +19,7 @@ StateVector = namedtuple("StateVector", ["r_eci", "v_eci"])
 class OrbitParameters:
     """Data structure for keeping track of the classical orbital elements. Units
     are s, m and rad."""
+
     delta_t: float | np.ndarray
     a: float | np.ndarray
     e: float | np.ndarray
@@ -104,7 +105,9 @@ def true_anomaly_to_mean(
 
 
 def mean_anomaly_to_eccentric(
-    e: float | np.ndarray, mean_anomaly: float | np.ndarray, error: float | np.ndarray = 1e-8
+    e: float | np.ndarray,
+    mean_anomaly: float | np.ndarray,
+    error: float | np.ndarray = 1e-8,
 ) -> np.ndarray:
     """Calculate the mean anomaly from the eccentric anomaly.
 
@@ -178,7 +181,9 @@ def eccentric_anomaly_to_true(
     )
 
 
-def mean_anomaly_to_true(e: float, mean_anomaly: float, error: float = 1e-8) -> float | np.ndarray:
+def mean_anomaly_to_true(
+    e: float, mean_anomaly: float, error: float = 1e-8
+) -> float | np.ndarray:
     """Calculate the mean anomaly from the true anomaly.
 
     Parameters
@@ -198,7 +203,12 @@ def mean_anomaly_to_true(e: float, mean_anomaly: float, error: float = 1e-8) -> 
 
 
 def orbital_elements_to_rv(
-    a: float | np.ndarray, e: float | np.ndarray, i: float | np.ndarray, raan: float | np.ndarray, arg_p: float | np.ndarray, true_anomaly: float | np.ndarray
+    a: float | np.ndarray,
+    e: float | np.ndarray,
+    i: float | np.ndarray,
+    raan: float | np.ndarray,
+    arg_p: float | np.ndarray,
+    true_anomaly: float | np.ndarray,
 ) -> StateVector:
     """Convert the classical Keplerian elements (semi-major axis a, eccentricity
     e, inclination i, RAAN Ω, argument of periapsis ω, and true anomaly ν) to
@@ -253,7 +263,9 @@ def orbital_elements_to_rv(
         # handle the case where p is a scalar. If we do not convert it to an array, indexing p will raise an IndexError: invalid index to scalar variable.
         p = np.atleast_1d(p)
         # velocity in the perifocal frame
-        v_pqn = np.sqrt(gm_earth / p)[:, np.newaxis] * np.column_stack((-sin_ta, e + cos_ta, np.zeros_like(cos_ta)))
+        v_pqn = np.sqrt(gm_earth / p)[:, np.newaxis] * np.column_stack(
+            (-sin_ta, e + cos_ta, np.zeros_like(cos_ta))
+        )
     else:
         r_pqn = np.array([r * cos_ta, r * sin_ta, 0]).squeeze()
         v_pqn = np.sqrt(gm_earth / p) * np.array([-sin_ta, e + cos_ta, 0])
@@ -360,4 +372,7 @@ def j2_kepler(
     if isinstance(delta_t, np.ndarray):
         i = np.repeat(i, raan.size)
     # Compute the position and velocity in ECI.
-    return (orbital_elements_to_rv(a, e, i, raan, arg_p, true_anomaly), OrbitParameters(delta_t, a, e, i, raan, arg_p, true_anomaly))
+    return (
+        orbital_elements_to_rv(a, e, i, raan, arg_p, true_anomaly),
+        OrbitParameters(delta_t, a, e, i, raan, arg_p, true_anomaly),
+    )

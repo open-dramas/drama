@@ -336,8 +336,8 @@ class KeplerianOrbit(object):
         # convert the initial mean anomaly to true
         true_anomaly_0 = d_two_body.mean_anomaly_to_true(self.e, self.mean_anomaly)
         ((reci, veci), orbital_parameters) = d_two_body.j2_kepler(
-                timevec, self.a, self.e, i_rad, asc_node_rad0, omega_rad0, true_anomaly_0
-            )
+            timevec, self.a, self.e, i_rad, asc_node_rad0, omega_rad0, true_anomaly_0
+        )
 
         # find the epochs that correspond to each Δt in timevec
         epochs = np.datetime64(self.epoch) + timevec.astype(dtype="timedelta64[s]")
@@ -353,7 +353,11 @@ class KeplerianOrbit(object):
 
         # geocentric distance
         r_abs = np.sqrt(reci[:, 0] ** 2.0 + reci[:, 1] ** 2.0 + reci[:, 2] ** 2.0)
-        r = self.a * (1 - (self.e ** 2)) / (1 + (self.e * np.cos(orbital_parameters.true_anomaly)))
+        r = (
+            self.a
+            * (1 - (self.e ** 2))
+            / (1 + (self.e * np.cos(orbital_parameters.true_anomaly)))
+        )
         # absolute velocity relative to Earth
         vel_abs = np.sqrt(const.gm_earth * (2.0 / r_abs - 1.0 / self.a))
 
@@ -364,7 +368,9 @@ class KeplerianOrbit(object):
         recf = recf[offset:, :]
         veci = veci[offset:, :]
 
-        AE = d_two_body.true_anomaly_to_eccentric(self.e, orbital_parameters.true_anomaly)
+        AE = d_two_body.true_anomaly_to_eccentric(
+            self.e, orbital_parameters.true_anomaly
+        )
         AE = AE[offset:]
         AM = d_two_body.true_anomaly_to_mean(self.e, orbital_parameters.true_anomaly)
         u_all = orbital_parameters.arg_p + AM
@@ -636,7 +642,9 @@ class SingleOrbit(object):
         self._lat_arr = keporb.lat_arr[
             slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
         ]
-        self._orbital_parameters = keporb.orbital_parameters[slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])]
+        self._orbital_parameters = keporb.orbital_parameters[
+            slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
+        ]
         self.T0 = self.T0 + datetime.timedelta(seconds=self._timevec[0])
         self._timevec = self._timevec - self._timevec[0]
         self.results = Orbit(
