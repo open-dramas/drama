@@ -13,6 +13,29 @@ class TestKepler(unittest.TestCase):
         self.r_eci_atol = 3e-2
         self.v_eci_atol = 5e-3
 
+        self.semi_latus_vd = 11067.790e3
+        self.e_vd = 0.83285
+        self.a_vd = self.semi_latus_vd / (1 - self.e_vd ** 2)
+        self.i_vd = deg2rad(87.87)
+        self.raan_vd = deg2rad(227.89)
+        self.arg_p_vd = deg2rad(53.38)
+        self.true_anomaly_vd = deg2rad(92.335)
+
+        self.h_curtis = 80000 * 1e6  # m^2/s
+        self.e_curtis = 1.4
+        self.semi_latus_curtis = self.h_curtis ** 2 / gm_earth
+        self.a_curtis = self.semi_latus_curtis / (1 - self.e_curtis ** 2)
+        self.i_curtis = deg2rad(30)
+        self.raan_curtis = deg2rad(40)
+        self.arg_p_curtis = deg2rad(60)
+        self.true_anomaly_curtis = deg2rad(30)
+
+        self.r_eci_expected_vd = np.array([6525.344, 6861.535, 6449.125])
+        self.v_eci_expected_vd = np.array([4.902276, 5.533124, -1.975709])
+
+        self.r_eci_expected_curtis = np.array([-4040, 4815, 3629])
+        self.v_eci_expected_curtis = np.array([-10.39, -4.772, 1.744])
+
     def test_orbital_elements_to_rv(self):
         """Determine the position and velocity vectors from the classical orbital elements.
 
@@ -30,21 +53,18 @@ class TestKepler(unittest.TestCase):
         ----------
         ..[1] Vallado, D. A.; McClain, W. D. Fundamentals of Astrodynamics and Applications, 4th ed.; Space Technology Library; Microcosm Press: Hawthorne, CA, 2013.
         """
-        semi_latus = 11067.790e3
-        e = 0.83285
-        a = semi_latus / (1 - e ** 2)
-        i = deg2rad(87.87)
-        raan = deg2rad(227.89)
-        arg_p = deg2rad(53.38)
-        true_anomaly = deg2rad(92.335)
-
         r_eci, v_eci = d_two_body.orbital_elements_to_rv(
-            a, e, i, raan, arg_p, true_anomaly
+            self.a_vd,
+            self.e_vd,
+            self.i_vd,
+            self.raan_vd,
+            self.arg_p_vd,
+            self.true_anomaly_vd,
         )
         r_eci_expected = np.array([6525.344, 6861.535, 6449.125])
         np.testing.assert_allclose(r_eci / 1e3, r_eci_expected, atol=self.r_eci_atol)
         v_eci_expected = np.array([4.902276, 5.533124, -1.975709])
-        np.testing.assert_allclose(v_eci / 1e3, v_eci_expected, atol=self.r_eci_atol)
+        np.testing.assert_allclose(v_eci / 1e3, v_eci_expected, atol=self.v_eci_atol)
 
     def test_orbital_elements_to_rv_curtis(self):
         """Determine the position and velocity vectors from the classical orbital elements.
@@ -64,17 +84,13 @@ class TestKepler(unittest.TestCase):
         ----------
         ..[2] Curtis, H. D. (2013). Orbital mechanics for engineering students. Butterworth-Heinemann.
         """
-        h = 80000 * 1e6  # m^2/s
-        e = 1.4
-        semi_latus = h ** 2 / gm_earth
-        a = semi_latus / (1 - e ** 2)
-        i = deg2rad(30)
-        raan = deg2rad(40)
-        arg_p = deg2rad(60)
-        true_anomaly = deg2rad(30)
-
         r_eci, v_eci = d_two_body.orbital_elements_to_rv(
-            a, e, i, raan, arg_p, true_anomaly
+            self.a_curtis,
+            self.e_curtis,
+            self.i_curtis,
+            self.raan_curtis,
+            self.arg_p_curtis,
+            self.true_anomaly_curtis,
         )
         r_eci_expected = np.array([-4040, 4815, 3629])
         np.testing.assert_allclose(r_eci / 1e3, r_eci_expected, atol=1)
@@ -87,7 +103,19 @@ class TestJ2_Keppler(unittest.TestCase):
         self.r_eci_atol = 3e-2
         self.v_eci_atol = 5e-3
 
-    def test_j2_kepler(self):
+        self.a = 7073.8962e3
+        self.e = 0.000136
+        self.i = np.deg2rad(98.181)
+        self.raan = np.deg2rad(45.8182)
+        self.arg_p = np.deg2rad(83.1844)
+        self.true_anomaly = np.deg2rad(276.9353)
+
+        self.r_3h = np.array([1.503903, 2.855701, -6.295605]) * 1e3  # in km
+        self.v_3h = np.array([5.028346, 4.523710, 3.253772])  # in km/s
+        self.r_2h = np.array([1.7821499, 0.427812104, 6.83135273]) * 1e3  # in km
+        self.v_2h = np.array([-4.93016221, -5.42345787, 1.62571156])  # in km/s
+
+    def test_j2_kepler_3h(self):
         """Position and velocity using pertubations to the classical orbital elements up to the seond zonal term.
 
         The orbital elements are:
@@ -106,16 +134,43 @@ class TestJ2_Keppler(unittest.TestCase):
         ----------
         ..[1] Chagas RA, de Sousa FL, Louro AC, dos Santos WG. Modeling and design of a multidisciplinary simulator of the concept of operations for space mission pre-phase A studies. Concurrent Engineering. 2019;27(1):28-39. doi:10.1177/1063293X18804006
         """
-        a = 7073.8962e3
-        e = 0.000136
-        i = np.deg2rad(98.181)
-        raan = np.deg2rad(45.8182)
-        arg_p = np.deg2rad(83.1844)
-        true_anomaly = np.deg2rad(276.9353)
         delta_t = 3 * 3600  # 3 hours
-        ((r_eci, v_eci), _) = d_two_body.j2_kepler(delta_t, a, e, i, raan, arg_p, true_anomaly)
+        ((r_eci, v_eci), _) = d_two_body.j2_kepler(
+            delta_t, self.a, self.e, self.i, self.raan, self.arg_p, self.true_anomaly
+        )
 
-        r_eci_expected = np.array([1.503903, 2.855701, -6.295605]) * 1e3  # in km
-        v_eci_expected = np.array([5.028346, 4.523710, 3.253772])  # in km/s
+        r_eci_expected = self.r_3h  # in km
+        v_eci_expected = self.v_3h  # in km/s
         np.testing.assert_allclose(r_eci / 1e3, r_eci_expected, atol=self.r_eci_atol)
         np.testing.assert_allclose(v_eci / 1e3, v_eci_expected, atol=self.v_eci_atol)
+
+    def test_j2_keppler_2h(self):
+        """Position and velocity using pertubations to the classical orbital elements up to the seond zonal term.
+
+        The orbital elements are:
+        a = 7073.8962 km, e = 0.000136, i = 98.181°, Ω = 45.8182°, ω = 83.1844°, ν = 276.9353°
+
+        After Δt = 2 * 3600 s.
+        The position and velocity in cartesian coordinates (ECI):
+        r = 1.503903e6 i + 2.855701e6 j - 6.295605e6 k m
+        v = 5.028346e3 i + 4.523710e3 j + 3.253772e3 k m/s
+
+        Notes
+        -----
+        The values were obtained using a J2 propagator in SatelliteToolbox.jl_[1]
+
+        References
+        ----------
+        ..[1] Chagas RA, de Sousa FL, Louro AC, dos Santos WG. Modeling and design of a multidisciplinary simulator of the concept of operations for space mission pre-phase A studies. Concurrent Engineering. 2019;27(1):28-39. doi:10.1177/1063293X18804006
+        """
+        true_anomaly = np.deg2rad(276.9353)
+        delta_t = 2 * 3600  # 4 hours
+        ((r_eci, v_eci), _) = d_two_body.j2_kepler(
+            delta_t, self.a, self.e, self.i, self.raan, self.arg_p, self.true_anomaly
+        )
+
+        r_eci_expected = self.r_2h  # in km
+        v_eci_expected = self.v_2h  # in km/s
+        np.testing.assert_allclose(r_eci / 1e3, r_eci_expected, atol=self.r_eci_atol)
+        np.testing.assert_allclose(v_eci / 1e3, v_eci_expected, atol=self.v_eci_atol)
+
