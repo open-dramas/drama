@@ -97,6 +97,26 @@ class TestKepler(unittest.TestCase):
         v_eci_expected = np.array([-10.39, -4.772, 1.744])
         np.testing.assert_allclose(v_eci / 1e3, v_eci_expected, atol=self.v_eci_atol)
 
+    def test_orbital_elements_to_rv_array(self):
+        """Pass a numpy array instead of a scalar for each of the argument of orbital_elements_to_rv.
+
+        The inputs are arrays holding the values of the previous two tests.
+        """
+        a = np.array([self.a_vd, self.a_curtis])
+        e = np.array([self.e_vd, self.e_curtis])
+        i = np.array([self.i_vd, self.i_curtis])
+        raan = np.array([self.raan_vd, self.raan_curtis])
+        arg_p = np.array([self.arg_p_vd, self.arg_p_curtis])
+        true_anomaly = np.array([self.true_anomaly_vd, self.true_anomaly_curtis])
+        r_eci, v_eci = d_two_body.orbital_elements_to_rv(
+            a, e, i, raan, arg_p, true_anomaly
+        )
+
+        r_expected = np.array([self.r_eci_expected_vd, self.r_eci_expected_curtis])
+        v_expected = np.array([self.v_eci_expected_vd, self.v_eci_expected_curtis])
+        np.testing.assert_allclose(r_eci / 1e3, r_expected, atol=1)
+        np.testing.assert_allclose(v_eci / 1e3, v_expected, atol=self.v_eci_atol)
+
 
 class TestJ2_Keppler(unittest.TestCase):
     def setUp(self):
@@ -174,3 +194,15 @@ class TestJ2_Keppler(unittest.TestCase):
         np.testing.assert_allclose(r_eci / 1e3, r_eci_expected, atol=self.r_eci_atol)
         np.testing.assert_allclose(v_eci / 1e3, v_eci_expected, atol=self.v_eci_atol)
 
+    def test_j2_keppler_array(self):
+        """Pass a numpy array instead of a scalar for each of the argument of j2_kepler.
+
+        The inputs of the orbital parameters are the same as the 2h and 3h test but an array with both 2h and 3h is passed as delta_t.
+        """
+        delta_t = np.array([2, 3]) * 3600
+        ((r_eci, v_eci), _) = d_two_body.j2_kepler(
+            delta_t, self.a, self.e, self.i, self.raan, self.arg_p, self.true_anomaly
+        )
+
+        r_eci_expected = np.array([self.r_2h, self.r_3h])
+        np.testing.assert_allclose(r_eci / 1e3, r_eci_expected, atol=self.r_eci_atol)

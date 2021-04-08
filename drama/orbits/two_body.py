@@ -3,6 +3,8 @@
 from __future__ import annotations
 from collections import namedtuple
 from dataclasses import dataclass
+import collections
+import copy
 
 import numpy as np
 import numpy.typing as npt
@@ -24,6 +26,15 @@ class OrbitParameters:
     raan: float | np.ndarray
     arg_p: float | np.ndarray
     true_anomaly: float | np.ndarray
+
+    def __getitem__(self, key):
+        op = copy.copy(self)
+        op_vars = vars(op)
+        for k in op_vars:
+            if isinstance(op_vars[k], (collections.Sequence, np.ndarray)):
+                op_vars[k] = op_vars[k][key]
+        return op
+
 
 def true_anomaly_to_eccentric(
     e: float | np.ndarray, true_anomaly: float | np.ndarray
@@ -93,8 +104,8 @@ def true_anomaly_to_mean(
 
 
 def mean_anomaly_to_eccentric(
-    e: float, mean_anomaly: float, error: float = 1e-8
-) -> float:
+    e: float | np.ndarray, mean_anomaly: float | np.ndarray, error: float | np.ndarray = 1e-8
+) -> np.ndarray:
     """Calculate the mean anomaly from the eccentric anomaly.
 
     The function uses the Newton-Raphson method to solve Kepler’s equation:
@@ -125,11 +136,17 @@ def mean_anomaly_to_eccentric(
     students. Butterworth-Heinemann.
     """
     # bound M to [0, 2π]
+    mean_anomaly = np.atleast_1d(mean_anomaly)
     mean_anomaly = mean_anomaly % (2 * np.pi)
     # select a starting value for E
-    eccentric_a = mean_anomaly + e / 2 if mean_anomaly < np.pi else mean_anomaly - e / 2
-    ratio = 1
-    while np.abs(ratio) > error:
+    # eccentric_a = mean_anomaly + e / 2 if mean_anomaly < np.pi else mean_anomaly - e / 2
+    eccentric_a = np.empty_like(mean_anomaly)
+    less_than_pi = mean_anomaly < np.pi
+    eccentric_a[less_than_pi] = mean_anomaly[less_than_pi] + e / 2
+    more_than_pi = mean_anomaly >= np.pi
+    eccentric_a[more_than_pi] = mean_anomaly[more_than_pi] - e / 2
+    ratio = np.ones_like(eccentric_a)
+    while np.abs(ratio.max()) > error:
         ratio = (eccentric_a - e * np.sin(eccentric_a) - mean_anomaly) / (
             1 - e * np.cos(eccentric_a)
         )
@@ -161,7 +178,7 @@ def eccentric_anomaly_to_true(
     )
 
 
-def mean_anomaly_to_true(e: float, mean_anomaly: float, error: float = 1e-8) -> float:
+def mean_anomaly_to_true(e: float, mean_anomaly: float, error: float = 1e-8) -> float | np.ndarray:
     """Calculate the mean anomaly from the true anomaly.
 
     Parameters
@@ -181,8 +198,8 @@ def mean_anomaly_to_true(e: float, mean_anomaly: float, error: float = 1e-8) -> 
 
 
 def orbital_elements_to_rv(
-    a: float, e: float, i: float, raan: float, arg_p: float, true_anomaly: float
-) -> tuple[np.ndarray]:
+    a: float | np.ndarray, e: float | np.ndarray, i: float | np.ndarray, raan: float | np.ndarray, arg_p: float | np.ndarray, true_anomaly: float | np.ndarray
+) -> StateVector:
     """Convert the classical Keplerian elements (semi-major axis a, eccentricity
     e, inclination i, RAAN Ω, argument of periapsis ω, and true anomaly ν) to
     state vector of position and velocity in an inertial coordinate frame (ECI).
@@ -231,24 +248,35 @@ def orbital_elements_to_rv(
     # * P is in the direction of periapsis
     # * Q lies at 90° true anomaly
     # * N is normal to the orbital plane.
-    r_pqn = np.array([r * cos_ta, r * sin_ta, 0])
-    # velocity in the perifocal frame
-    v_pqn = np.sqrt(gm_earth / p) * np.array([-sin_ta, e + cos_ta, 0])
-    r_3 = R.from_euler("zxz", [arg_p, i, raan], degrees=False)
-    r_eci = r_3.as_matrix() @ r_pqn
-    v_eci = r_3.as_matrix() @ v_pqn
-    return StateVector(r_eci, v_eci)
+    if isinstance(r, np.ndarray) or isinstance(cos_ta, np.ndarray):
+        r_pqn = np.column_stack((r * cos_ta, r * sin_ta, np.zeros_like(r)))
+        # handle the case where p is a scalar. If we do not convert it to an array, indexing p will raise an IndexError: invalid index to scalar variable.
+        p = np.atleast_1d(p)
+        # velocity in the perifocal frame
+        v_pqn = np.sqrt(gm_earth / p)[:, np.newaxis] * np.column_stack((-sin_ta, e + cos_ta, np.zeros_like(cos_ta)))
+    else:
+        r_pqn = np.array([r * cos_ta, r * sin_ta, 0]).squeeze()
+        v_pqn = np.sqrt(gm_earth / p) * np.array([-sin_ta, e + cos_ta, 0])
+    arg_p, i, raan = np.atleast_1d(arg_p, i, raan)
+    r_3 = R.from_euler("zxz", np.column_stack((arg_p, i, raan)), degrees=False)
+    if r_pqn.ndim == 2:
+        r_eci = r_3.as_matrix() @ r_pqn[..., np.newaxis]
+        v_eci = r_3.as_matrix() @ v_pqn[..., np.newaxis]
+    else:
+        r_eci = r_3.as_matrix() @ r_pqn
+        v_eci = r_3.as_matrix() @ v_pqn
+    return StateVector(r_eci.squeeze(), v_eci.squeeze())
 
 
 def j2_kepler(
-    delta_t: float,
+    delta_t: float | np.ndarray,
     a: float,
     e: float,
     i: float,
     raan: float,
     arg_p: float,
     true_anomaly: float,
-) -> tuple[float]:
+) -> tuple[StateVector, OrbitParameters]:
     """Compute the pertubations of the classical orbital parameters due to J2 and propagate the orbits by `delta_t` seconds.
 
     Parameters
@@ -325,6 +353,11 @@ def j2_kepler(
         2 * np.pi
     )
     true_anomaly = mean_anomaly_to_true(e, mean_anomaly)
-
+    # orbital_elements_to_rv expects i to have the same shape as raan and arg_p, even
+    # though it is invariant with time. This is because the construction of the rotation
+    # matrix for conversion from the perifocal to the inertial frame expects all
+    # rotation angles to have the same shape.
+    if isinstance(delta_t, np.ndarray):
+        i = np.repeat(i, raan.size)
     # Compute the position and velocity in ECI.
     return (orbital_elements_to_rv(a, e, i, raan, arg_p, true_anomaly), OrbitParameters(delta_t, a, e, i, raan, arg_p, true_anomaly))

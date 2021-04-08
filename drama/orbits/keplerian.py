@@ -335,17 +335,9 @@ class KeplerianOrbit(object):
 
         # convert the initial mean anomaly to true
         true_anomaly_0 = d_two_body.mean_anomaly_to_true(self.e, self.mean_anomaly)
-        reci = np.zeros((timevec.size, 3))
-        veci = np.zeros_like(reci)
-        orbital_parameters = []
-        # propagate the orbit by timevec
-        for (i, t) in np.ndenumerate(timevec):
-            ((r, v), o_p) = d_two_body.j2_kepler(
-                t, self.a, self.e, i_rad, asc_node_rad0, omega_rad0, true_anomaly_0
+        ((reci, veci), orbital_parameters) = d_two_body.j2_kepler(
+                timevec, self.a, self.e, i_rad, asc_node_rad0, omega_rad0, true_anomaly_0
             )
-            reci[i] = r
-            veci[i] = v
-            orbital_parameters.append(o_p)
 
         # find the epochs that correspond to each Δt in timevec
         epochs = np.datetime64(self.epoch) + timevec.astype(dtype="timedelta64[s]")
@@ -361,8 +353,7 @@ class KeplerianOrbit(object):
 
         # geocentric distance
         r_abs = np.sqrt(reci[:, 0] ** 2.0 + reci[:, 1] ** 2.0 + reci[:, 2] ** 2.0)
-        t_a_array = np.array([o.true_anomaly for o in orbital_parameters])
-        r = self.a * (1 - (self.e ** 2)) / (1 + (self.e * np.cos(t_a_array)))
+        r = self.a * (1 - (self.e ** 2)) / (1 + (self.e * np.cos(orbital_parameters.true_anomaly)))
         # absolute velocity relative to Earth
         vel_abs = np.sqrt(const.gm_earth * (2.0 / r_abs - 1.0 / self.a))
 
@@ -373,10 +364,10 @@ class KeplerianOrbit(object):
         recf = recf[offset:, :]
         veci = veci[offset:, :]
 
-        AE = d_two_body.true_anomaly_to_eccentric(self.e, t_a_array)
+        AE = d_two_body.true_anomaly_to_eccentric(self.e, orbital_parameters.true_anomaly)
         AE = AE[offset:]
-        AM = d_two_body.true_anomaly_to_mean(self.e, t_a_array)
-        u_all = np.array([o.arg_p + m for (o, m) in zip(orbital_parameters, AM)])
+        AM = d_two_body.true_anomaly_to_mean(self.e, orbital_parameters.true_anomaly)
+        u_all = orbital_parameters.arg_p + AM
         AM = AM[offset:]
         vel_abs = vel_abs[offset:]
         r_abs = r_abs[offset:]
@@ -384,6 +375,7 @@ class KeplerianOrbit(object):
         r_all = r[offset:]
         lon_arr = lon_arr[offset:]
         lat_arr = lat_arr[offset:]
+        orbital_parameters = orbital_parameters[offset:]
         self.timevec = timevec
         self.reci = reci
         self.recf = recf
@@ -393,11 +385,12 @@ class KeplerianOrbit(object):
         self.AM = AM
         self.vel_abs = vel_abs
         self.r_abs = r_abs
-        self.anomaly = np.rad2deg(t_a_array[offset:])
+        self.anomaly = np.rad2deg(orbital_parameters.true_anomaly)
         self.u_all = u_all
         self.r_all = r_all
         self.lon_arr = lon_arr
         self.lat_arr = lat_arr
+        self.orbital_parameters = orbital_parameters
 
 
 class SingleOrbit(object):
@@ -526,6 +519,24 @@ class SingleOrbit(object):
         else:
             return self._timevec[self.desc_idx[0] : (self.desc_idx[1] + 1)]
 
+    @property
+    def lat_arr(self):
+        if self._track_direction == "complete":
+            return self._lat_arr
+        elif self._track_direction == "ascending":
+            return self._lat_arr[self.asc_idx[0] : (self.asc_idx[1] + 1)]
+        else:
+            return self._lat_arr[self.desc_idx[0] : (self.desc_idx[1] + 1)]
+
+    @property
+    def orbital_parameters(self):
+        if self._track_direction == "complete":
+            return self._orbital_parameters
+        elif self._track_direction == "ascending":
+            return self._orbital_parameters[self.asc_idx[0] : (self.asc_idx[1] + 1)]
+        else:
+            return self._orbital_parameters[self.desc_idx[0] : (self.desc_idx[1] + 1)]
+
     def __iter__(self):
         return self
 
@@ -622,9 +633,10 @@ class SingleOrbit(object):
         self.lon_arr = keporb.lon_arr[
             slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
         ]
-        self.lat_arr = keporb.lat_arr[
+        self._lat_arr = keporb.lat_arr[
             slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
         ]
+        self._orbital_parameters = keporb.orbital_parameters[slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])]
         self.T0 = self.T0 + datetime.timedelta(seconds=self._timevec[0])
         self._timevec = self._timevec - self._timevec[0]
         self.results = Orbit(
