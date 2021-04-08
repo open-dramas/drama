@@ -118,7 +118,7 @@ class TestKepler(unittest.TestCase):
         np.testing.assert_allclose(v_eci / 1e3, v_expected, atol=self.v_eci_atol)
 
 
-class TestJ2_Keppler(unittest.TestCase):
+class TestJ2_Kepler(unittest.TestCase):
     def setUp(self):
         self.r_eci_atol = 3e-2
         self.v_eci_atol = 5e-3
@@ -164,7 +164,7 @@ class TestJ2_Keppler(unittest.TestCase):
         np.testing.assert_allclose(r_eci / 1e3, r_eci_expected, atol=self.r_eci_atol)
         np.testing.assert_allclose(v_eci / 1e3, v_eci_expected, atol=self.v_eci_atol)
 
-    def test_j2_keppler_2h(self):
+    def test_j2_kepler_2h(self):
         """Position and velocity using pertubations to the classical orbital elements up to the seond zonal term.
 
         The orbital elements are:
@@ -194,7 +194,7 @@ class TestJ2_Keppler(unittest.TestCase):
         np.testing.assert_allclose(r_eci / 1e3, r_eci_expected, atol=self.r_eci_atol)
         np.testing.assert_allclose(v_eci / 1e3, v_eci_expected, atol=self.v_eci_atol)
 
-    def test_j2_keppler_array(self):
+    def test_j2_kepler_array(self):
         """Pass a numpy array instead of a scalar for each of the argument of j2_kepler.
 
         The inputs of the orbital parameters are the same as the 2h and 3h test but an array with both 2h and 3h is passed as delta_t.
