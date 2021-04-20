@@ -10,6 +10,7 @@ from mpl_toolkits import axes_grid1
 
 import drama.geo as geosar
 import drama.orbits.formation as ff
+import drama.orbits.two_body as tb
 import drama.orbits.sunsync_orbit as sso
 import drama.utils as drtls
 from drama import constants
@@ -350,34 +351,38 @@ class FormationTimeline:
 
         """
         nshp = [self.t.size, 1]
+        mean_anomaly = tb.true_anomaly_to_mean(self.track.orbital_parameters.e, self.track.orbital_parameters.true_anomaly)
+        arg_p_deg = np.rad2deg(self.track.orbital_parameters.arg_p)
         if all_orbit:
             rel_orbs = ff.ClohessyWiltshire(
                 self.a,
                 self.i,
                 self.dae.reshape(nshp),
                 self.domega.reshape(nshp),
+                mean_anomaly,
                 phi_deg=self.phi.reshape(nshp),
                 di_deg=self.di.reshape(nshp),
                 du_deg=self.du.reshape(nshp),
-                t=self.track.timevec,
-                u0_deg=90.0,
+                u0_deg=arg_p_deg,
             )
             return rel_orbs
         else:
-            t_v_asc = self.track.timevec[self.track.asc_idx[0] : self.track.asc_idx[1]]
-            t_v_desc = self.track.timevec[
+            mean_anomaly_asc = mean_anomaly[self.track.asc_idx[0] : self.track.asc_idx[1]]
+            mean_anomaly_desc = mean_anomaly[
                 self.track.desc_idx[0] : self.track.desc_idx[1]
             ]
+            arg_p_deg_asc = arg_p_deg[self.track.asc_idx[0] : self.track.asc_idx[1]]
+            arg_p_deg_desc = arg_p_deg[self.track.desc_idx[0] : self.track.desc_idx[1]]
             rel_orbs_a = ff.ClohessyWiltshire(
                 self.a,
                 self.i,
                 self.dae.reshape(nshp),
                 self.domega.reshape(nshp),
+                mean_anomaly_asc,
                 phi_deg=self.phi.reshape(nshp),
                 di_deg=self.di.reshape(nshp),
                 du_deg=self.du.reshape(nshp),
-                t=t_v_asc,
-                u0_deg=90.0,
+                u0_deg=arg_p_deg_asc,
             )
 
             rel_orbs_d = ff.ClohessyWiltshire(
@@ -385,11 +390,11 @@ class FormationTimeline:
                 self.i,
                 self.dae.reshape(nshp),
                 self.domega.reshape(nshp),
+                mean_anomaly_desc,
                 phi_deg=self.phi.reshape(nshp),
                 di_deg=self.di.reshape(nshp),
                 du_deg=self.du.reshape(nshp),
-                t=t_v_desc,
-                u0_deg=90.0,
+                u0_deg=arg_p_deg_desc,
             )
             return (rel_orbs_d, rel_orbs_a)
 
@@ -429,7 +434,7 @@ class FormationTimeline:
             # In this case we have to consider the LoS and coregistration
             # We calculate the 3-D baseline after coregistration
             # B_t = dr_n * LoS[:,0] / LoS[:,2]
-            dr_t_coregistered = dr_n * (LoS[:, 0] / LoS[:, 2]).reshape(
+            dr_t_coregistered = dr_n * (LoS[..., 0] / LoS[..., 2]).reshape(
                 (LoS.shape[0], 1)
             )
             B3d = np.zeros((dr_t_coregistered.shape) + (3,))
@@ -524,7 +529,7 @@ class FormationTimeline:
         """
 
         if not (LoS is None):
-            B_t_coreg = dr_n * (LoS[:, 0] / LoS[:, 2]).reshape((LoS.shape[0], 1))
+            B_t_coreg = dr_n * (LoS[..., 0] / LoS[..., 2]).reshape((LoS.shape[0], 1))
             B_ATI = dr_t - B_t_coreg
         else:
             B_ATI = dr_t

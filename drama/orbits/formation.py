@@ -9,7 +9,7 @@ from drama import constants
 from drama.orbits.orbital_drifts import nodal_regression, omega_per_dot
 
 
-RelOrbit = namedtuple("RelOrbit", ["t", "u", "dr_r", "dr_t", "dr_n"])
+RelOrbit = namedtuple("RelOrbit", ["mean_anomaly", "u", "dr_r", "dr_t", "dr_n"])
 
 
 def ClohessyWiltshire(
@@ -17,12 +17,12 @@ def ClohessyWiltshire(
     i_deg,
     dae,
     domega_deg,
+    mean_anomaly,
     phi_deg=90,
     da=0,
     di_deg=0,
     du_deg=0,
     u0_deg=0,
-    t=None,
 ):
     """Calculates relative orbit with to reference orbit. This ignores drifts,
         which will be treated separately
@@ -69,14 +69,7 @@ def ClohessyWiltshire(
     du = np.radians(du_deg)
     # Orbit period
     Torb = 2.0 * np.pi * np.sqrt((a ** 3) / constants.gm_earth)
-    if t is None:
-        Npts = np.int(Torb / 10)
-        dt = 10.0
-        t = np.arange(Npts, dtype=float) * dt
-    else:
-        t = np.array(t)
-    t = t.reshape([1, t.size])
-    u = 2 * np.pi * t / Torb + np.radians(u0_deg)
+    u = mean_anomaly + np.deg2rad(u0_deg)
     # Some conversions
     daev = np.array(
         [
@@ -111,14 +104,14 @@ def ClohessyWiltshire(
     ) * np.sin(u)
     if nform == 1:
         return RelOrbit(
-            t.flatten(),
+            mean_anomaly.flatten(),
             u.flatten(),
             dr_r.flatten(),
             dr_t.flatten(),
             dr_n.flatten(),
         )
     else:
-        return RelOrbit(t.flatten(), u.flatten(), dr_r, dr_t, dr_n)
+        return RelOrbit(mean_anomaly.flatten(), u.flatten(), dr_r, dr_t, dr_n)
 
 
 def rel_orbit_drifts(a, i_deg, dae, e=0, da=0, di_deg=0):
