@@ -18,7 +18,7 @@ from drama.io import cfg
 
 """Define a named tuple with a list of new values of formation parameters
    t is a vector of days dae, domega, phi, di and du are as in
-   ClohessyWiltshire, in degree in the case of angular values
+   clohessy_wiltshire, in degree in the case of angular values
 """
 FormationEvents = namedtuple(
     "FormationEvents", ["t", "dae", "daOmega", "phi", "dai", "dau", "maintain_phi"],
@@ -354,7 +354,7 @@ class FormationTimeline:
         mean_anomaly = tb.true_anomaly_to_mean(self.track.orbital_parameters.e, self.track.orbital_parameters.true_anomaly)
         arg_p_deg = np.rad2deg(self.track.orbital_parameters.arg_p)
         if all_orbit:
-            rel_orbs = ff.ClohessyWiltshire(
+            rel_orbs = ff.clohessy_wiltshire(
                 self.a,
                 self.i,
                 self.dae.reshape(nshp),
@@ -373,7 +373,7 @@ class FormationTimeline:
             ]
             arg_p_deg_asc = arg_p_deg[self.track.asc_idx[0] : self.track.asc_idx[1]]
             arg_p_deg_desc = arg_p_deg[self.track.desc_idx[0] : self.track.desc_idx[1]]
-            rel_orbs_a = ff.ClohessyWiltshire(
+            rel_orbs_a = ff.clohessy_wiltshire(
                 self.a,
                 self.i,
                 self.dae.reshape(nshp),
@@ -385,7 +385,7 @@ class FormationTimeline:
                 u0_deg=arg_p_deg_asc,
             )
 
-            rel_orbs_d = ff.ClohessyWiltshire(
+            rel_orbs_d = ff.clohessy_wiltshire(
                 self.a,
                 self.i,
                 self.dae.reshape(nshp),

@@ -12,7 +12,7 @@ from drama.orbits.orbital_drifts import nodal_regression, omega_per_dot
 RelOrbit = namedtuple("RelOrbit", ["mean_anomaly", "u", "dr_r", "dr_t", "dr_n"])
 
 
-def ClohessyWiltshire(
+def clohessy_wiltshire(
     a,
     i_deg,
     dae,
@@ -116,7 +116,7 @@ def ClohessyWiltshire(
 
 def rel_orbit_drifts(a, i_deg, dae, e=0, da=0, di_deg=0):
     """Calculates drifts with respect to reference orbit
-        Inputs are like for ClohessyWiltshire()
+        Inputs are like for clohessy_wiltshire()
         Output is a tuple with the differential drifs of the ascending node
         and the drift of the argument of perigee for both spacecraft,
         all in degree/day

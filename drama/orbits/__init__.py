@@ -13,4 +13,4 @@ from drama.orbits.keplerian import KeplerianOrbit, SingleOrbit
 # from .rw_XML import write_XMLorbit, read_XMLorbit, write_SV
 from drama.orbits.sunsync_orbit import get_sunsync_repeat_orbit, \
     get_sunsync_orbit, get_sunsync_inclination, alt_inc_sunsync
-# from formation import ClohessyWiltshire, FormationTimeline
+# from formation import clohessy_wiltshire, FormationTimeline
