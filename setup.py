@@ -21,10 +21,11 @@ setuptools.setup(
         "Topic :: Scientific/Engineering",
     ],
     install_requires=[
-        "numpy>1.15",
+        "numpy>=1.20",
         "scipy",
         "numexpr>=2.7",
         "matplotlib",
+        "astropy",
     ],
     python_requires=">=3.7",
 )
