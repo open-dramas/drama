@@ -299,7 +299,7 @@ class KeplerianOrbit(object):
 
         return omega_per_dot
 
-    def __calc_orb(self, verbose=False):
+    def __calc_orb(self, verbose=True):
 
         # define constants
         omega_earth = const.omega_earth  # omega earth
@@ -631,19 +631,19 @@ class SingleOrbit(object):
         self.asc_idx = np.array(asc_indices_one_orbit) - asc_indices_one_orbit[0]
         self.desc_idx = np.array(desc_indices_one_orbit) - asc_indices_one_orbit[0]
         self._r_ecef = keporb.recf[
-            slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
+            slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1] + 1)
         ]
         self._v_ecef = keporb.vecf[
-            slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
+            slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1] + 1)
         ]
         self.lon_arr = keporb.lon_arr[
-            slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
+            slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1] + 1)
         ]
         self._lat_arr = keporb.lat_arr[
-            slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
+            slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1] + 1)
         ]
         self._orbital_parameters = keporb.orbital_parameters[
-            slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1])
+            slice(asc_indices_one_orbit[0], desc_indices_one_orbit[1] + 1)
         ]
         self.T0 = self.T0 + datetime.timedelta(seconds=self._timevec[0])
         self._timevec = self._timevec - self._timevec[0]
