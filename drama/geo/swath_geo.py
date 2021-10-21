@@ -28,6 +28,9 @@ Swath = namedtuple(
         "LoS_satcoord",
         "R",
         "xyz",
+        "local_x", # Cross-track axis at each point on the surface
+        "local_y", # along-track axis at each point on the surface
+        "local_z"  # vertical axis at each point
     ],
 )
 
@@ -50,7 +53,8 @@ SingleTrack = namedtuple(
 )
 
 
-def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=0):
+def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=0,
+                  surf_x=None, surf_y=None, surf_n=None):
     """
     Calculates the intersection between line of sight (near and far
     range) with the ellipsoid and then retrieves the geometric
@@ -98,9 +102,10 @@ def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=
     n_ver = np.cross(v_ecf_ver, r_ecf_ver)
     # Calculate near and far range line of sight versors for both the
     # satellites
-    los = geom.create_LoS(
-        r_ecef, v_ecef, la, squint_a=squint, right_looking=right_looking
-    )
+    # Next lines not needed, becasue los is computed wihtin if statement
+    # los = geom.create_LoS(
+    #     r_ecef, v_ecef, la, squint_a=squint, right_looking=right_looking
+    # )
     if icp is None:
         # Calculate near and far range intersection points of line of sight
         # with ellipsoid
@@ -108,6 +113,15 @@ def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=
             r_ecef, v_ecef, la, squint_a=squint, right_looking=right_looking
         )
         icp = geom.pt_get_intersection_ellipsoid(r_ecef, los)
+        # Now we are going to generate a surface-bound coordinate system aligned
+        # with the flight direction
+        surf_n = icp / (np.array([r_x ** 2, r_y ** 2, r_z ** 2]).reshape(1, 1, 3))
+        surf_n = surf_n / np.linalg.norm(surf_n, axis=2).reshape((n_p, nla, 1))
+        # Now local x-versor, i.e, axis in the ground-range direction
+        surf_x = np.cross(v_ecf_ver.reshape((n_p, 1, 3)), surf_n)
+        surf_x = surf_x / np.linalg.norm(surf_x, axis=2).reshape((n_p, nla, 1))
+        # And local y (i.e. along-track) versor
+        surf_y = np.cross(surf_n, surf_x)
         # else use icp passed to function
         r_icp = np.linalg.norm(icp - r_ecef[:, np.newaxis, :], axis=2)
     else:
@@ -116,14 +130,16 @@ def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=
         los = icp - r_ecef[:, np.newaxis, :]
         r_icp = np.linalg.norm(los, axis=2)
         los = los / r_icp[:, :, np.newaxis]
+        # Following not needed because now we assume these are passed to the function
+        # if for the companion case
+        # surf_n = icp / (np.array([r_x ** 2, r_y ** 2, r_z ** 2]).reshape(1, 1, 3))
+        # surf_n = surf_n / np.linalg.norm(surf_n, axis=2).reshape((n_p, nla, 1))
     los_satcord = np.zeros(los.shape)
     # equivalent to np.sum(los * v_ecf_ver[:, np.newaxis, :], axis=2)
     los_satcord[:, :, 0] = np.einsum("ijk,ik->ij", los, v_ecf_ver)
     los_satcord[:, :, 1] = np.einsum("ijk,ik->ij", los, r_ecf_ver)
     los_satcord[:, :, 2] = np.einsum("ijk,ik->ij", los, n_ver)
-    # Vector normal to the surface
-    surf_n = icp / (np.array([r_x ** 2, r_y ** 2, r_z ** 2]).reshape(1, 1, 3))
-    surf_n = surf_n / np.linalg.norm(surf_n, axis=2).reshape((n_p, nla, 1))
+
     los_local_z = -1 * np.einsum("ijk,ijk->ij", surf_n, los)
     inc_angle = np.arccos(los_local_z)
     z_u = np.array([0, 0, 1])
@@ -150,9 +166,11 @@ def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=
     gp_mask[good_points] = 1
     if n_p * nla - np.sum(gp_mask) > 0.0:
         print("There are points on the other side of the pole(s)")
-    swath = Swath(lat, lon, inc_angle, los_local_N, gp_mask, los_satcord, r_icp, icp)
+    swath = Swath(lat, lon, inc_angle, los_local_N, gp_mask, los_satcord, r_icp, icp,
+                  surf_x, surf_y, surf_n)
     if geometry_slave is not None:
-        swath_slave = line_of_sight(geometry=geometry_slave, icp=icp)
+        swath_slave = line_of_sight(geometry=geometry_slave, icp=icp,
+                                    surf_x=surf_x, surf_y=surf_y, surf_n=surf_n)
         return swath, swath_slave
     return swath
 
@@ -246,6 +264,10 @@ class SingleSwath(keplerian.SingleOrbit):
         self.LoS_satcoord = swath_data.LoS_satcoord
         self._R = swath_data.R
         self.xyz = swath_data.xyz
+        # Local axis
+        self.local_x = swath_data.local_x  # cross-track
+        self.local_y = swath_data.local_y  # along-track
+        self.local_z = swath_data.local_z
         if self.is_bistatic:
             self.master_inc = swath_master.incident
         else:
