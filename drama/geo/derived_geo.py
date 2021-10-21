@@ -307,13 +307,17 @@ class BistaticRadarGeometry(object):
 
         """
         # azimuth (time) shift
-        c1 = self.inc2sgrad_r_b(inc, ascending=ascending) / self.inc2sgrad_dotr_b(inc, ascending=ascending)
+        c1 = self.inc2sgrad_r_b(inc, ascending=ascending)[:, 0] / self.inc2sgrad_dot_r_b(inc, ascending=ascending)[:, 0]
         d_r_b = self.inc2dot_r_b(inc, ascending=ascending)
         dd_r_b = self.inc2ddot_r_b(inc, ascending=ascending)
         dta = (dd_r_b * c1 - d_r_b - dotr_s)
-        dta = dta - np.sqrt((dd_r_b * c1 - d_r_b)**2 + dotr_s * (dotr_s + 2 * dd_r_b))
+
+        dta2 = dta - np.sqrt((dd_r_b * c1 - d_r_b)**2 + dotr_s * (dotr_s + 2 * dd_r_b))
+        dta = dta - np.sqrt((dd_r_b * c1 - d_r_b - dotr_s)**2 + 2 * c1 * dd_r_b * dotr_s)
+        dta2 = dta2 / dd_r_b
         dta = dta / dd_r_b
-        return dta
+        dx = (dd_r_b * dta + dotr_s) / self.inc2sgrad_dot_r_b(inc, ascending=ascending)[:, 0]
+        return dta, dx, (c1, d_r_b, dd_r_b, dta2)
 
 
 # %%
@@ -330,7 +334,7 @@ if __name__ == '__main__':
 #%%
     bsgeo.v_t[3000,::40]
     bsgeo.swth_t._incident.shape
-    inc = np.linspace(30, 45, 100)
+    inc = np.linspace(23, 45, 100)
     plt.figure()
     #plt.plot(np.degrees(bsgeo.swth_t._incident[4000]), bsgeo.dr_b[4000]/0.054)
     plt.plot(inc, bsgeo.inc2dot_r_b(np.radians(inc))/0.054, linewidth=2)
@@ -341,11 +345,27 @@ if __name__ == '__main__':
     #plt.plot(np.degrees(bsgeo.swth_t._incident[3000]), bsgeo.ddr_b[3000]/0.054)
     plt.figure()
     sgrad_r_b = bsgeo.inc2sgrad_r_b(np.radians(inc))
-    sgrad_dr_b = bsgeo.inc2sgrad_dr_b(np.radians(inc))
+    sgrad_r_b[10]
+    sgrad_dr_b = bsgeo.inc2sgrad_dot_r_b(np.radians(inc))
     plt.plot(inc, np.degrees(np.arctan(sgrad_r_b[:,1]/sgrad_r_b[:,0])))
-    plt.plot(inc, -np.degrees(np.arctan(sgrad_dot_r_b[:,1]/sgrad_dr_b[:,0])))
+    plt.plot(inc, -np.degrees(np.arctan(sgrad_dr_b[:,1]/sgrad_dr_b[:,0])))
+    #plt.plot(inc, sgrad_r_b[:,1]/sgrad_r_b[:,0])
+    #plt.plot(inc, sgrad_dr_b[:,1]/sgrad_dr_b[:,0])
 #%%
     # train off track shift
     plt.figure()
-    dta = bsgeo.train_off_track_displacement(inc)
-    plt.plot(inc, dta * 7e3, linewidth=2)
+    dta, dx, (c1, d_r_b, dd_r_b, dta2) = bsgeo.train_off_track_displacement(np.radians(inc))
+    plt.plot(inc, dx, linewidth=2, label=r"$\Delta x$")
+    plt.plot(inc, dta * 7e3, linewidth=2, label=r"$\Delta y$")
+    # plt.plot(inc, dta2 * 7e3, linewidth=2, label=r"$\Delta y$")
+    plt.ylabel("Offset [m]")
+    plt.xlabel("Tx angle of incidence [deg]")
+    plt.legend()
+    d_r_b[10] * dta[10]
+    dx[10]
+    bsgeo.inc2sgrad_dot_r_b(np.radians(35))
+    #plt.savefig("train_off_track_offsets.png")
+    plt.figure()
+    plt.plot(inc, 90+np.degrees(np.arctan(dta * 7e3/dx)), linewidth=2) #, label=r"$\Delta y$")
+    plt.plot(inc, np.degrees(np.arctan(sgrad_r_b[:,1]/sgrad_r_b[:,0])))
+    # plt.plot(inc, dta2 * 7e3, linewidth=2)
