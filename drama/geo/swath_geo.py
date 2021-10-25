@@ -243,9 +243,9 @@ class SingleSwath(keplerian.SingleOrbit):
         self._incident = swath_data.incident
         self._northing = swath_data.Northing
         self._gp_mask = swath_data.GP_mask
-        self.LoS_satcoord = swath_data.LoS_satcoord
+        self._LoS_satcoord = swath_data.LoS_satcoord
         self._R = swath_data.R
-        self.xyz = swath_data.xyz
+        self._xyz = swath_data.xyz
         if self.is_bistatic:
             self.master_inc = swath_master.incident
         else:
@@ -311,6 +311,26 @@ class SingleSwath(keplerian.SingleOrbit):
             return self._R[self.asc_idx[0] : (self.asc_idx[1] + 1), :]
         else:
             return self._R[self.desc_idx[0] : (self.desc_idx[1] + 1), :]
+
+    @property
+    def xyz(self):
+        """ """
+        if self._track_direction == "complete":
+            return self._xyz
+        elif self._track_direction == "ascending":
+            return self._xyz[self.asc_idx[0] : (self.asc_idx[1] + 1), :]
+        else:
+            return self._xyz[self.desc_idx[0] : (self.desc_idx[1] + 1), :]
+
+    @property
+    def LoS_satcoord(self):
+        """ """
+        if self._track_direction == "complete":
+            return self._LoS_satcoord
+        elif self._track_direction == "ascending":
+            return self._LoS_satcoord[self.asc_idx[0] : (self.asc_idx[1] + 1), :]
+        else:
+            return self._LoS_satcoord[self.desc_idx[0] : (self.desc_idx[1] + 1), :]
 
     @property
     def lat(self):
