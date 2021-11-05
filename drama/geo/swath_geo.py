@@ -63,28 +63,40 @@ def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=
     Parameters
     ----------
     geometry : tuple
-
+        Tuple consisting of three ndarrays that describe the geometry of the
+        main satellite. The three arrays are the look angles, the position
+        vector and the velocity vector.
+    
     geometry_slave : tuple
-        (Default value = None)
+        Same as `geometry` describing the geometry of the secondary satellite.
+        If this variable is not specified then only the line of sight of the
+        main satellite will be computed. (Default value = None)
 
     icp : ndarray
         float 2-D array giving the intercept point(s) with the
         ellipsoid [m]. (Default value = None)
 
-    look : str
-        look direction of the instrument. Possible values are "right" and "left" (Default value = "right")
+    look : str 
+        look direction of the instrument. Possible values are "right" and "left"
+        (Default value = "right")
 
     squint : float
         squint angle (Default value = 0)
 
     surf_x : ndarray
-        Unit vector (versor) pointing in the ground-range direction on the surface at the point where `icp` lies. If this variable (along with `surf_y` and `surf_n`) is not provided by the caller then it is calculated by this function after finding `icp`. (Default value = None)
+        Unit vector (versor) pointing in the ground-range direction on the
+        surface at the point where `icp` lies. If this variable (along with
+        `surf_y` and `surf_n`) is not provided by the caller then it is
+        calculated by this function after finding `icp`. (Default value =
+        None)
     
     surf_y : ndarray
-        Unit vector (versor) pointing in the along-track direction on the surface at the point where `icp` lies (Default value = None)
+        Unit vector (versor) pointing in the along-track direction on the
+        surface at the point where `icp` lies (Default value = None)
 
     surf_n : ndarray
-        Unit vector (versor) pointing in the direction normal to the surface at the point where `icp` lies (Default value = None)
+        Unit vector (versor) pointing in the direction normal to the surface at
+        the point where `icp` lies (Default value = None)
 
     Returns
     -------
