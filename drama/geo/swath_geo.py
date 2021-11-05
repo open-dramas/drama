@@ -102,10 +102,6 @@ def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=
     n_ver = np.cross(v_ecf_ver, r_ecf_ver)
     # Calculate near and far range line of sight versors for both the
     # satellites
-    # Next lines not needed, becasue los is computed wihtin if statement
-    # los = geom.create_LoS(
-    #     r_ecef, v_ecef, la, squint_a=squint, right_looking=right_looking
-    # )
     if icp is None:
         # Calculate near and far range intersection points of line of sight
         # with ellipsoid
