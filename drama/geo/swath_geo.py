@@ -118,18 +118,14 @@ def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=
         surf_x = surf_x / np.linalg.norm(surf_x, axis=2).reshape((n_p, nla, 1))
         # And local y (i.e. along-track) versor
         surf_y = np.cross(surf_n, surf_x)
-        # else use icp passed to function
         r_icp = np.linalg.norm(icp - r_ecef[:, np.newaxis, :], axis=2)
+    # else use the icp passed to function
     else:
         # LoS of the second satellite is from its antenna towards the
         # points on the ellipsoid
         los = icp - r_ecef[:, np.newaxis, :]
         r_icp = np.linalg.norm(los, axis=2)
         los = los / r_icp[:, :, np.newaxis]
-        # Following not needed because now we assume these are passed to the function
-        # if for the companion case
-        # surf_n = icp / (np.array([r_x ** 2, r_y ** 2, r_z ** 2]).reshape(1, 1, 3))
-        # surf_n = surf_n / np.linalg.norm(surf_n, axis=2).reshape((n_p, nla, 1))
     los_satcord = np.zeros(los.shape)
     # equivalent to np.sum(los * v_ecf_ver[:, np.newaxis, :], axis=2)
     los_satcord[:, :, 0] = np.einsum("ijk,ik->ij", los, v_ecf_ver)
