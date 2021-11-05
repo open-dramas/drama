@@ -53,8 +53,7 @@ SingleTrack = namedtuple(
 )
 
 
-def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=0,
-                  surf_x=None, surf_y=None, surf_n=None):
+def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=0, surf_x=None, surf_y=None, surf_n=None):
     """
     Calculates the intersection between line of sight (near and far
     range) with the ellipsoid and then retrieves the geometric
@@ -66,17 +65,26 @@ def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=
     geometry : tuple
 
     geometry_slave : tuple
-         (Default value = None)
+        (Default value = None)
 
     icp : ndarray
         float 2-D array giving the intercept point(s) with the
         ellipsoid [m]. (Default value = None)
 
-    look : float
-         look angle (Default value = "right")
+    look : str
+        look direction of the instrument. Possible values are "right" and "left" (Default value = "right")
 
     squint : float
-         squint angle (Default value = 0)
+        squint angle (Default value = 0)
+
+    surf_x : ndarray
+        Unit vector (versor) pointing in the ground-range direction on the surface at the point where `icp` lies. If this variable (along with `surf_y` and `surf_n`) is not provided by the caller then it is calculated by this function after finding `icp`. (Default value = None)
+    
+    surf_y : ndarray
+        Unit vector (versor) pointing in the along-track direction on the surface at the point where `icp` lies (Default value = None)
+
+    surf_n : ndarray
+        Unit vector (versor) pointing in the direction normal to the surface at the point where `icp` lies (Default value = None)
 
     Returns
     -------
