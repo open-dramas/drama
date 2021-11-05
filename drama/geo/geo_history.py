@@ -95,7 +95,7 @@ class GeoHistory(object):
         self.verbosity = verbosity
         self.info = drtls.PrInfo(verbosity, "GeoHistory")
         self.conf = copy.copy(conf)
-        self.conf.orbit.timestep = 1
+        self.conf.orbit.timestep = 1.0
         if ext_source:
             print("External source option not implemented")
         self.orbit = SingleOrbit(orb_type=orb_type, conftuple=self.conf)
