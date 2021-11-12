@@ -313,7 +313,7 @@ class BistaticRadarGeometry(object):
         dta = (dd_r_b * c1 - d_r_b - dotr_s)
 
         dta2 = dta - np.sqrt((dd_r_b * c1 - d_r_b)**2 + dotr_s * (dotr_s + 2 * dd_r_b))
-        dta = dta - np.sqrt((dd_r_b * c1 - d_r_b - dotr_s)**2 + 2 * c1 * dd_r_b * dotr_s)
+        dta = dta - np.sign(dta) * np.sqrt((dd_r_b * c1 - d_r_b - dotr_s)**2 + 2 * c1 * dd_r_b * dotr_s)
         dta2 = dta2 / dd_r_b
         dta = dta / dd_r_b
         dx = (dd_r_b * dta + dotr_s) / self.inc2sgrad_dot_r_b(inc, ascending=ascending)[:, 0]
