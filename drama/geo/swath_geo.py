@@ -19,7 +19,19 @@ __email__ = "F.LopezDekker@tudeft.nl"
 
 Swath = namedtuple(
     "Swath",
-    ["lat", "lon", "incident", "Northing", "GP_mask", "LoS_satcoord", "R", "xyz",],
+    [
+        "lat",
+        "lon",
+        "incident",
+        "Northing",
+        "GP_mask",
+        "LoS_satcoord",
+        "R",
+        "xyz",
+        "local_x", # Cross-track axis at each point on the surface
+        "local_y", # along-track axis at each point on the surface
+        "local_z"  # vertical axis at each point
+    ],
 )
 
 Swaths = namedtuple("Swaths", ["master_swath", "slave_swath"])
@@ -41,7 +53,7 @@ SingleTrack = namedtuple(
 )
 
 
-def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=0):
+def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=0, surf_x=None, surf_y=None, surf_n=None):
     """
     Calculates the intersection between line of sight (near and far
     range) with the ellipsoid and then retrieves the geometric
@@ -51,19 +63,40 @@ def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=
     Parameters
     ----------
     geometry : tuple
-
+        Tuple consisting of three ndarrays that describe the geometry of the
+        main satellite. The three arrays are the look angles, the position
+        vector and the velocity vector.
+    
     geometry_slave : tuple
-         (Default value = None)
+        Same as `geometry` describing the geometry of the secondary satellite.
+        If this variable is not specified then only the line of sight of the
+        main satellite will be computed. (Default value = None)
 
     icp : ndarray
         float 2-D array giving the intercept point(s) with the
         ellipsoid [m]. (Default value = None)
 
-    look : float
-         look angle (Default value = "right")
+    look : str 
+        look direction of the instrument. Possible values are "right" and "left"
+        (Default value = "right")
 
     squint : float
-         squint angle (Default value = 0)
+        squint angle (Default value = 0)
+
+    surf_x : ndarray
+        Unit vector (versor) pointing in the ground-range direction on the
+        surface at the point where `icp` lies. If this variable (along with
+        `surf_y` and `surf_n`) is not provided by the caller then it is
+        calculated by this function after finding `icp`. (Default value =
+        None)
+    
+    surf_y : ndarray
+        Unit vector (versor) pointing in the along-track direction on the
+        surface at the point where `icp` lies (Default value = None)
+
+    surf_n : ndarray
+        Unit vector (versor) pointing in the direction normal to the surface at
+        the point where `icp` lies (Default value = None)
 
     Returns
     -------
@@ -89,9 +122,6 @@ def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=
     n_ver = np.cross(v_ecf_ver, r_ecf_ver)
     # Calculate near and far range line of sight versors for both the
     # satellites
-    los = geom.create_LoS(
-        r_ecef, v_ecef, la, squint_a=squint, right_looking=right_looking
-    )
     if icp is None:
         # Calculate near and far range intersection points of line of sight
         # with ellipsoid
@@ -99,8 +129,17 @@ def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=
             r_ecef, v_ecef, la, squint_a=squint, right_looking=right_looking
         )
         icp = geom.pt_get_intersection_ellipsoid(r_ecef, los)
-        # else use icp passed to function
+        # Now we are going to generate a surface-bound coordinate system aligned
+        # with the flight direction
+        surf_n = icp / (np.array([r_x ** 2, r_y ** 2, r_z ** 2]).reshape(1, 1, 3))
+        surf_n = surf_n / np.linalg.norm(surf_n, axis=2).reshape((n_p, nla, 1))
+        # Now local x-versor, i.e, axis in the ground-range direction
+        surf_x = np.cross(v_ecf_ver.reshape((n_p, 1, 3)), surf_n)
+        surf_x = surf_x / np.linalg.norm(surf_x, axis=2).reshape((n_p, nla, 1))
+        # And local y (i.e. along-track) versor
+        surf_y = np.cross(surf_n, surf_x)
         r_icp = np.linalg.norm(icp - r_ecef[:, np.newaxis, :], axis=2)
+    # else use the icp passed to function
     else:
         # LoS of the second satellite is from its antenna towards the
         # points on the ellipsoid
@@ -112,9 +151,7 @@ def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=
     los_satcord[:, :, 0] = np.einsum("ijk,ik->ij", los, v_ecf_ver)
     los_satcord[:, :, 1] = np.einsum("ijk,ik->ij", los, r_ecf_ver)
     los_satcord[:, :, 2] = np.einsum("ijk,ik->ij", los, n_ver)
-    # Vector normal to the surface
-    surf_n = icp / (np.array([r_x ** 2, r_y ** 2, r_z ** 2]).reshape(1, 1, 3))
-    surf_n = surf_n / np.linalg.norm(surf_n, axis=2).reshape((n_p, nla, 1))
+
     los_local_z = -1 * np.einsum("ijk,ijk->ij", surf_n, los)
     inc_angle = np.arccos(los_local_z)
     z_u = np.array([0, 0, 1])
@@ -141,9 +178,11 @@ def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=
     gp_mask[good_points] = 1
     if n_p * nla - np.sum(gp_mask) > 0.0:
         print("There are points on the other side of the pole(s)")
-    swath = Swath(lat, lon, inc_angle, los_local_N, gp_mask, los_satcord, r_icp, icp)
+    swath = Swath(lat, lon, inc_angle, los_local_N, gp_mask, los_satcord, r_icp, icp,
+                  surf_x, surf_y, surf_n)
     if geometry_slave is not None:
-        swath_slave = line_of_sight(geometry=geometry_slave, icp=icp)
+        swath_slave = line_of_sight(geometry=geometry_slave, icp=icp,
+                                    surf_x=surf_x, surf_y=surf_y, surf_n=surf_n)
         return swath, swath_slave
     return swath
 
@@ -181,11 +220,12 @@ class SingleSwath(keplerian.SingleOrbit):
         squint=0,
         companion_delay=0,
     ):
-        """Initialise SingleSwath
-        """
+        """Initialise SingleSwath"""
         # Call SingleOrbit initialization
         super().__init__(
-            orb_type=orb_type, conffile=par_file, companion_delay=companion_delay,
+            orb_type=orb_type,
+            conffile=par_file,
+            companion_delay=companion_delay,
         )
         cfgdata = cfg.ConfigFile(drtls.get_par_file(par_file))
         # create look angle vector
@@ -223,14 +263,6 @@ class SingleSwath(keplerian.SingleOrbit):
             master_orb_data = drorb.SingleOrbit(conffile=par_file)
             self.asc_idx = master_orb_data.asc_idx
             self.desc_idx = master_orb_data.desc_idx
-            # swath_master, swath_data = line_of_sight_bistatic(
-            #     la_vector,
-            #     master_orb_data.r_ecef,
-            #     self.r_ecef,
-            #     master_orb_data.v_ecef,
-            #     self.v_ecef,
-            #     look=look,
-            # )
             swath_master, swath_data = line_of_sight(
                 (la_vector, master_orb_data.r_ecef, master_orb_data.v_ecef),
                 (la_vector, self.r_ecef, self.v_ecef),
@@ -241,9 +273,13 @@ class SingleSwath(keplerian.SingleOrbit):
         self._incident = swath_data.incident
         self._northing = swath_data.Northing
         self._gp_mask = swath_data.GP_mask
-        self.LoS_satcoord = swath_data.LoS_satcoord
+        self._LoS_satcoord = swath_data.LoS_satcoord
         self._R = swath_data.R
-        self.xyz = swath_data.xyz
+        self._xyz = swath_data.xyz
+        # Local axis
+        self.local_x = swath_data.local_x  # cross-track
+        self.local_y = swath_data.local_y  # along-track
+        self.local_z = swath_data.local_z
         if self.is_bistatic:
             self.master_inc = swath_master.incident
         else:
@@ -309,6 +345,26 @@ class SingleSwath(keplerian.SingleOrbit):
             return self._R[self.asc_idx[0] : (self.asc_idx[1] + 1), :]
         else:
             return self._R[self.desc_idx[0] : (self.desc_idx[1] + 1), :]
+
+    @property
+    def xyz(self):
+        """ """
+        if self._track_direction == "complete":
+            return self._xyz
+        elif self._track_direction == "ascending":
+            return self._xyz[self.asc_idx[0] : (self.asc_idx[1] + 1), :]
+        else:
+            return self._xyz[self.desc_idx[0] : (self.desc_idx[1] + 1), :]
+
+    @property
+    def LoS_satcoord(self):
+        """ """
+        if self._track_direction == "complete":
+            return self._LoS_satcoord
+        elif self._track_direction == "ascending":
+            return self._LoS_satcoord[self.asc_idx[0] : (self.asc_idx[1] + 1), :]
+        else:
+            return self._LoS_satcoord[self.desc_idx[0] : (self.desc_idx[1] + 1), :]
 
     @property
     def lat(self):
@@ -507,7 +563,11 @@ class SingleSwath(keplerian.SingleOrbit):
         # Interpolation
         interpol_results = [
             interpolate.griddata(
-                (lon, lat), x, (lon_i_asc, lat_i_asc), method="linear", fill_value=999,
+                (lon, lat),
+                x,
+                (lon_i_asc, lat_i_asc),
+                method="linear",
+                fill_value=999,
             )
             for x in (
                 inc_angle,
@@ -667,12 +727,9 @@ class SingleSwathBistatic(object):
 
         # Get lat, lon, incident & Northing information for both satellite when
         # look at the same points on the ground
-        swath_master, swath_comp = line_of_sight_bistatic(
-            la_vector,
-            self.master_orbit.r_ecef,
-            self.slave_orbit.r_ecef,
-            self.master_orbit.v_ecef,
-            self.slave_orbit.v_ecef,
+        swath_master, swath_comp = line_of_sight(
+            (la_vector, self.master_orbit.r_ecef, self.master_orbit.v_ecef),
+            (la_vector, self.slave_orbit.r_ecef, self.slave_orbit.v_ecef),
             look=look,
         )
         self.results = Swaths(swath_master, swath_comp)
@@ -728,7 +785,8 @@ class SingleSwathBistatic(object):
         # Look for
         mid_range = int(self.lats.shape[1] / 2)
         asclats = self.lats[
-            self.master_orbit.asc_idx[0] : self.master_orbit.asc_idx[1], mid_range,
+            self.master_orbit.asc_idx[0] : self.master_orbit.asc_idx[1],
+            mid_range,
         ]
         dsclats = self.lats[self.master_orbit.asc_idx[1] :, mid_range]
         self.__asc_latind = (

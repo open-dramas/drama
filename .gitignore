@@ -33,6 +33,9 @@ MANIFEST
 # Sphinx documentation
 docs/_build/
 
+# Tox
+.tox
+
 # Jupyter Notebook
 .ipynb_checkpoints
 
@@ -46,5 +49,27 @@ ipython_config.py
 # spyder
 .spyderproject
 
+# VS Code
+.vscode
+
+# LSP
+pyrightconfig.json
+
+# PyCharm
+.idea
+
 # Emacs backup files
 *#
+
+# Images
+*.svg
+*.png
+*.jpg
+
+# Binary data
+*.dat
+*.nc
+
+# Directories that contain data
+RESULTS/
+DATA/
