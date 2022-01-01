@@ -299,13 +299,13 @@ class KeplerianOrbit(object):
 
         return omega_per_dot
 
-    def __calc_orb(self, verbose=True):
+    def __calc_orb(self, verbose=False):
 
         # define constants
         omega_earth = const.omega_earth  # omega earth
 
         # Print Parameters
-        if verbose:
+        if (verbose or self.verbose):
             print(" Parameters:     ")
             print(" -----------     ")
             print(" Inclination:    ", self.i, "deg")

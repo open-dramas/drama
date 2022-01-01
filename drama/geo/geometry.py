@@ -672,10 +672,10 @@ def ecef_to_geodetic(ecef: npt.ArrayLike) -> np.ndarray:
 
     a = const.r_equatorial["wgs84"]
     b = const.r_polar["wgs84"]
-    
+
     e = np.sqrt((a ** 2 - b ** 2) / a ** 2)
     e_prime = np.sqrt((a ** 2 - b ** 2) / b ** 2)
-    
+
     p = np.sqrt(x ** 2 + y ** 2)
     theta = np.arctan2(z * a, p * b)
 
@@ -736,7 +736,6 @@ def r_eci_to_ecef(epoch: Union[datetime, Iterable[datetime]]) -> np.ndarray:
 def pt_get_intersection_ellipsoid(position, direction):
     """Calculate intercept point of antenna look direction with ellipsoid.
 
-    :author: Thomas Boerner, Paco Lopez-Dekker
 
     Parameters
     ----------
