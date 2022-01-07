@@ -34,7 +34,21 @@ class BistaticRadarGeometry(object):
         else:
             self.swth_r = SingleSwath(par_file=par_file,
                                       companion_delay=companion_delay)
-
+        # Satellite pointing
+        companion_pointing = geom.companion_pointing(self.swth_t.xyz,
+                                                     self.swth_r.r_ecef,
+                                                     self.swth_r.v_ecef,tilt=90)
+        self.euler_xyz_satcoord = companion_pointing.euler_xyz
+        # transformation matrix from sat coordinates to local Coordinates
+        self.sat2ecef = companion_pointing.sat_xyz
+        self.local2ecef = np.stack((self.swth_t.local_x,
+                                    self.swth_t.local_y,
+                                    self.swth_t.local_z), axis=3)
+        self.sat2local = np.einsum("imkj,ikl->imjl", self.local2ecef, self.sat2ecef)
+        # antenna axes in sat Coordinates
+        self.antaxes_sat = companion_pointing.sat
+        # antenna axes in local Coordinates
+        self.antaxes_local = np.einsum("imjk,ikl->imjl", self.sat2local, companion_pointing.sat)
         self.los_t_ecef = self.swth_t.xyz - self.swth_t.r_ecef[:, np.newaxis, :]
         self.los_r_ecef = self.swth_t.xyz - self.swth_r.r_ecef[:, np.newaxis, :]
         # transform to local coordinate System
@@ -56,22 +70,22 @@ class BistaticRadarGeometry(object):
         self.v_r[..., 1] = np.sum(self.swth_r.v_ecef.reshape(ashp) * self.swth_t.local_y, axis=-1)
         self.v_r[..., 2] = np.sum(self.swth_r.v_ecef.reshape(ashp) * self.swth_t.local_z, axis=-1)
         # Magnitude (norm) of r_t and r_r
-        r_n_t = np.linalg.norm(self.r_t, axis=2)
-        r_n_r = np.linalg.norm(self.r_r, axis=2)
-        self.r_v_t = self.r_t / r_n_t[:,:, np.newaxis]
-        self.r_v_r = self.r_r / r_n_r[:,:, np.newaxis]
+        self.r_n_t = np.linalg.norm(self.r_t, axis=2)
+        self.r_n_r = np.linalg.norm(self.r_r, axis=2)
+        self.r_v_t = self.r_t / self.r_n_t[:,:, np.newaxis]
+        self.r_v_r = self.r_r / self.r_n_r[:,:, np.newaxis]
         # Time derivative of bistatic range
         v_t_rad = np.sum(self.v_t * self.r_v_t, axis=2)
         v_r_rad = np.sum(self.v_r * self.r_v_r, axis=2)
         self.dr_b = -v_t_rad - v_r_rad
         # Second derivative
-        self.ddr_b = ((np.sum(self.v_t**2, axis=2) - v_t_rad**2) / r_n_t
-                      + (np.sum(self.v_r**2, axis=2) - v_r_rad**2) / r_n_r)
+        self.ddr_b = ((np.sum(self.v_t**2, axis=2) - v_t_rad**2) / self.r_n_t
+                      + (np.sum(self.v_r**2, axis=2) - v_r_rad**2) / self.r_n_r)
         # Surface gradient of r_b
         self.sgrad_r_b = self.r_v_t[:, :, 0:2] + self.r_v_r[:, :, 0:2]
         # Surface gradient of dr_b (time-derivative of r_b)
-        self.sgrad_dr_b = ((v_t_rad[:,:, np.newaxis] * self.r_v_t[:, :, 0:2] - self.v_t[:, :, 0:2]) / r_n_t[:,:, np.newaxis]
-                           + (v_r_rad[:,:, np.newaxis] * self.r_v_r[:, :, 0:2] - self.v_r[:, :, 0:2]) / r_n_r[:,:, np.newaxis])
+        self.sgrad_dr_b = ((v_t_rad[:,:, np.newaxis] * self.r_v_t[:, :, 0:2] - self.v_t[:, :, 0:2]) / self.r_n_t[:,:, np.newaxis]
+                           + (v_r_rad[:,:, np.newaxis] * self.r_v_r[:, :, 0:2] - self.v_r[:, :, 0:2]) / self.r_n_r[:,:, np.newaxis])
         # Initialize latitude
         self.lat = 0
 
