@@ -153,7 +153,7 @@ class CompanionPolarizations(BistaticRadarGeometry):
         # In-plane
         self.qI = np.cross(self.qO, self.r_v_r, axis=-1)
         # Rotation w.r.t. H-V
-        self.IOrot = np.arcsin(np.sum(self.qO * self.qH, axis=-1))
+        self.IOrot = np.arctan2(np.sum(self.qO * self.qV, axis=-1), np.sum(self.qO * self.qH, axis=-1)) - np.pi/2
         #self.qO = self.qO / np.linalg.norm(self.qO, axis=2)[..., np.newaxis]
         # Principal Polarizations
         # Mayor
@@ -163,7 +163,7 @@ class CompanionPolarizations(BistaticRadarGeometry):
         self.qM = self.qM / np.linalg.norm(self.qM, axis=2)[..., np.newaxis]
         # Minor
         self.qm = np.cross( self.qM, self.r_v_r, axis=-1)
-        self.PRProt = np.arcsin(np.sum(self.qM * self.qH, axis=-1))
+        self.PRProt = np.arctan2(np.sum(self.qM * self.qV, axis=-1), np.sum(self.qM * self.qH, axis=-1)) - np.pi/2
 
 
         self.ready = True
