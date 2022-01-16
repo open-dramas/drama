@@ -577,7 +577,7 @@ class pattern:
             if left as None then the beamwidth is
             calculated from the L
         squint :
-            Azimuth pointing, in degree. Defaults to 9.
+            Azimuth pointing, in degree. Defaults to 0.
         el0 :
             Elevation pointing w.r.t. boresight, in degree.
             Defaults to 0.
