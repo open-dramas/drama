@@ -717,6 +717,26 @@ def calc_aasr(
     else:
         we_tx = 1
     if tx_ant is None:
+        tx_az_phase_attr = "wa_tx_phase_%i" % int(swth + 1)
+        tx_el_phase_attr = "we_tx_phase_%i" % int(swth + 1)
+        mcnf = getattr(conf, modename)
+        if hasattr(mcnf, tx_el_phase_attr):
+            we_tx = np.exp(1j * np.radians(getattr(mcnf, tx_el_phase_attr)))
+            # print(np.angle(we_tx))
+            info.msg(
+                "calc_nesz: applying elevation weighting to tx pattern!", 1
+            )
+            el0 = 0  # Pointing given in phase!
+        else:
+            we_tx = 1
+            el0 = np.degrees(np.mean(la_v)) - txcnf.tilt
+        # PLD 20220114 Adding code for azimuth beam spoiling
+        if hasattr(mcnf, tx_az_phase_attr):
+            info.msg("Applying azimuth phase spoiling. This will probably not work with azimuth steeing modes", 1)
+            wa_tx = np.exp(1j * np.radians(getattr(mcnf, tx_az_phase_attr)))
+            # print(np.angle(we_tx))
+
+            az0 = 0  # Pointing given in phase!
         if hasattr(txcnf, "element_pattern"):
             if type(txcnf.element_pattern) == list:
                 rel_ant = []
@@ -757,7 +777,7 @@ def calc_aasr(
             type_e=txcnf.type_e,
             La=txcnf.La,
             Le=txcnf.Le,
-            el0=(np.degrees(np.mean(la_v)) - txcnf.tilt),
+            el0=el0,
             Nel_a=txcnf.Na,
             Nel_e=txcnf.Ne,
             wa=wa_tx,
@@ -1327,7 +1347,7 @@ def calc_nesz(
     Parameters
     ----------
     conf :
-        configuration trampa.io.cfg.ConfigFile object with
+        configuration drama.io.cfg.ConfigFile object with
         configuration read from parameter file
     modename :
         name of section in configuration file describing
@@ -1433,10 +1453,11 @@ def calc_nesz(
     else:
         wa_tx = 1
     if tx_ant is None:
-        tx_phase_attr = "w_tx_phase_%i" % int(swth + 1)
+        tx_az_phase_attr = "wa_tx_phase_%i" % int(swth + 1)
+        tx_el_phase_attr = "we_tx_phase_%i" % int(swth + 1)
         mcnf = getattr(conf, modename)
-        if hasattr(mcnf, tx_phase_attr):
-            we_tx = np.exp(1j * np.radians(getattr(mcnf, tx_phase_attr)))
+        if hasattr(mcnf, tx_el_phase_attr):
+            we_tx = np.exp(1j * np.radians(getattr(mcnf, tx_el_phase_attr)))
             # print(np.angle(we_tx))
             info.msg(
                 "calc_nesz: applying elevation weighting to tx pattern!", 1
@@ -1445,6 +1466,17 @@ def calc_nesz(
         else:
             we_tx = 1
             el0 = np.degrees(np.mean(la_v)) - txcnf.tilt
+        # PLD 20220114 Adding code for azimuth beam spoiling
+        if hasattr(mcnf, tx_az_phase_attr):
+            info.msg("Applying azimuth phase spoiling. This will probably not work with azimuth steeing modes", 1)
+            wa_tx = np.exp(1j * np.radians(getattr(mcnf, tx_az_phase_attr)))
+            # print(np.angle(we_tx))
+            info.msg(
+                "calc_nesz: applying elevation weighting to tx pattern!", 1
+            )
+            az0 = 0  # Pointing given in phase!
+
+
         if hasattr(txcnf, "element_pattern"):
             if type(txcnf.element_pattern) == list:
                 el_ant = []
