@@ -219,6 +219,22 @@ class BistaticRadarGeometry(object):
         ref_nrth = self.swth_t.inc2northing(inc_m, ascending=ascending)
         return (cmp_nrth - ref_nrth)
 
+    def inc2slave_inc(self, inc, ascending=True):
+        """
+
+        Parameters
+        ----------
+        inc :
+
+        ascending :
+             (Default value = True)
+
+        Returns
+        -------
+
+        """
+        return self.swth_r.inc2slave_inc(inc, ascending=ascending)
+
     def inc2dot_r_b(self, inc, ascending=True):
         """
 
