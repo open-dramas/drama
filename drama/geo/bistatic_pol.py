@@ -23,7 +23,7 @@ def elfouhaily( psi_i, phi_i, theta_i,
     Parameters
     ----------
     psi_i : float
-        polarization orientation of the incident field. psi=0,90 -> H,V
+        polarization orientation of the incident field. psi=0, pi/2 -> H,V
     phi_i : float
         azimuth angle of the source
     theta_i : float
@@ -51,15 +51,15 @@ def elfouhaily( psi_i, phi_i, theta_i,
         P_s_1 + P_s_2. Total polarization vector
     """
     # v_i = np.zeros(3)
-    v_i1 = - np.sin( np.radians( theta_i ) ) * np.sin( np.radians( phi_i ) )
-    v_i2 = np.sin( np.radians( theta_i ) ) * np.cos( np.radians( phi_i ) )
-    v_i3 = -np.cos( np.radians( theta_i ) )
+    v_i1 = - np.sin(theta_i) * np.sin(phi_i)
+    v_i2 = np.sin(theta_i) * np.cos(phi_i)
+    v_i3 = -np.cos(theta_i)
     v_i = np.stack( (v_i1, v_i2, v_i3), axis = -1 )
     # Compute scattering (STEREOID) plane normal
     # v_s = np.zeros(3)
-    v_s1 = np.sin( np.radians( theta_s ) ) * np.sin( np.radians( phi_s ) )
-    v_s2 = - np.sin( np.radians( theta_s ) ) * np.cos( np.radians( phi_s ) )
-    v_s3 = np.cos( np.radians( theta_s ) )
+    v_s1 = np.sin(theta_s) * np.sin(phi_s)
+    v_s2 = - np.sin(theta_s) * np.cos(phi_s)
+    v_s3 = np.cos(theta_s)
     v_s = np.stack( (v_s1, v_s2, v_s3), axis = -1 )
 
     # Wave vector difference
@@ -75,9 +75,9 @@ def elfouhaily( psi_i, phi_i, theta_i,
     p_i_v = p_i_v / np.linalg.norm( p_i_v, axis = -1 )[ ..., np.newaxis ]
     p_i_h = p_i_h / np.linalg.norm( p_i_h, axis = -1 )[ ..., np.newaxis ]
 
-    P_i = (np.cos( np.radians( psi_i ) )[ ..., np.newaxis ] * p_i_h
-           + np.sin( np.radians( psi_i ) )[ ..., np.newaxis ] * p_i_v)
-    P_h = np.cross( np.array( [ 0., 0., 1. ] ), P_i )
+    P_i = (np.cos(psi_i)[ ..., np.newaxis ] * p_i_h
+           + np.sin(psi_i)[ ..., np.newaxis ] * p_i_v)
+    P_h = np.cross(np.array([ 0., 0., 1. ]), P_i )
 
     # Scattered field polarization vectors
     p_s_v = np.cross( -v_s, np.array( [ 0., 0., 1. ] ) )
@@ -97,7 +97,7 @@ def elfouhaily( psi_i, phi_i, theta_i,
     sin_psi_s = np.einsum( "...i,...i", P_s_1, p_s_v )
 
     # print(psi_i.shape)
-    pol_ang_1 = np.degrees( np.arctan2( sin_psi_s, cos_psi_s ) ) - psi_i
+    pol_ang_1 = np.arctan2(sin_psi_s, cos_psi_s) - psi_i
 
     #################################
     # Second-iteration polarization #
@@ -107,7 +107,7 @@ def elfouhaily( psi_i, phi_i, theta_i,
                       v_s )
     cos_psi_s = np.einsum( "...i,...i", P_s_2, p_s_h )
     sin_psi_s = np.einsum( "...i,...i", P_s_2, p_s_v )
-    pol_ang_2 = np.degrees( np.arctan2( sin_psi_s, cos_psi_s ) ) - psi_i
+    pol_ang_2 = np.arctan2(sin_psi_s, cos_psi_s) - psi_i
 
     ######################
     # Total polarization #
@@ -115,7 +115,7 @@ def elfouhaily( psi_i, phi_i, theta_i,
     P_s = P_s_1 + P_s_2
     cos_psi_s = np.einsum( "...i,...i", P_s, p_s_h )
     sin_psi_s = np.einsum( "...i,...i", P_s, p_s_v )
-    pol_ang = np.degrees( np.arctan2( sin_psi_s, cos_psi_s ) ) - psi_i
+    pol_ang = np.arctan2(sin_psi_s, cos_psi_s) - psi_i
 
     return pol_ang_1, pol_ang_2, pol_ang, P_s_1, P_s_2, P_s
 
@@ -229,49 +229,78 @@ class CompanionPolarizations(BistaticRadarGeometry):
             fill_value=np.NaN,
         )
         # Now Elfouhaily Polarizations
+        # # TODO: Add 2nd order rotations for H tx, this is all for V tx
         # Ascending
         theta_i = self.swth_t.master_inc[self.__asc_latind]
-        theta_s = self.swth_r.inc2slave_inc(theta_i, ascending=True)
-        phi_s = self.inc2bistatic_angle_az(np.degrees(theta_i), ascending=True)
+        theta_s = self.inc2slave_inc(theta_i, ascending=True)
+        phi_s = self.inc2bistatic_angle_az(theta_i, ascending=True)
         (rot_ang_1, rot_ang_2, rot_ang_tot,
-         Ps1, Ps2, Ps_tot) = elfouhaily(90, 0,
-                                        np.degrees(theta_i), (phi_s),
-                                        np.degrees(theta_s))
+         Ps1, Ps2, Ps_tot) = elfouhaily(np.pi/2, 0,
+                                        theta_i, phi_s,
+                                        theta_s)
         self.elfrot = rot_ang_tot
         self.KAfrot = rot_ang_1
         self.__asc_incm2Elfouhailyrot_vtx = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
-            np.radians(rot_ang_tot),
+            rot_ang_tot,
             "linear",
             bounds_error=False,
             fill_value=np.NaN,
         )
         self.__asc_incm2KArot_vtx = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
-            np.radians(rot_ang_1),
+            rot_ang_1,
+            "linear",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        self.__asc_incm2Elfouhaily_Vtx_normp1 = interpolate.interp1d(
+            self.swth_t.master_inc[self.__asc_latind],
+            np.linalg.norm(Ps1, axis=-1),
+            "linear",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        self.__asc_incm2Elfouhaily_Vtx_normp2 = interpolate.interp1d(
+            self.swth_t.master_inc[self.__asc_latind],
+            np.linalg.norm(Ps_tot, axis=-1),
             "linear",
             bounds_error=False,
             fill_value=np.NaN,
         )
         # Descending
         theta_i = self.swth_t.master_inc[self.__dsc_latind]
-        theta_s = self.swth_r.inc2slave_inc(theta_i, ascending=False)
-        phi_s = self.inc2bistatic_angle_az(np.degrees(theta_i), ascending=False)
+        theta_s = self.inc2slave_inc(theta_i, ascending=False)
+        phi_s = self.inc2bistatic_angle_az(theta_i, ascending=False)
         (rot_ang_1, rot_ang_2, rot_ang_tot,
-         Ps1, Ps2, Ps_tot) = elfouhaily(90, 0,
-                                        np.degrees(theta_i), (phi_s),
-                                        np.degrees(theta_s))
+         Ps1, Ps2, Ps_tot) = elfouhaily(np.pi/2, 0,
+                                        theta_i, phi_s,
+                                        theta_s)
 
         self.__dsc_incm2Elfouhailyrot_vtx = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
-            np.radians(rot_ang_tot),
+            rot_ang_tot,
             "linear",
             bounds_error=False,
             fill_value=np.NaN,
         )
         self.__dsc_incm2KArot_vtx = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
-            np.radians(rot_ang_1),
+            rot_ang_1,
+            "linear",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        self.__dsc_incm2Elfouhaily_Vtx_normp1 = interpolate.interp1d(
+            self.swth_t.master_inc[self.__dsc_latind],
+            np.linalg.norm(Ps1, axis=-1),
+            "linear",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        self.__dsc_incm2Elfouhaily_Vtx_normp2 = interpolate.interp1d(
+            self.swth_t.master_inc[self.__dsc_latind],
+            np.linalg.norm(Ps_tot, axis=-1),
             "linear",
             bounds_error=False,
             fill_value=np.NaN,
@@ -345,6 +374,33 @@ class CompanionPolarizations(BistaticRadarGeometry):
         else:
             print("Elfouhaily rotations only defined for order 1 (KA) and 2")
 
+    def inc2Elfouhailiynorm(self, inc_m, ascending=True, order=2):
+        """ Returns the norm of the scattering polarization vector according
+        Elfouhaily '99
+
+        Parameters
+        ----------
+        inc :
+
+        ascending :
+             (Default value = True)
+
+        Returns
+        -------
+
+        """
+        if order == 2:
+            if ascending:
+                return self.__asc_incm2Elfouhaily_Vtx_normp2(inc_m)
+            else:
+                return self.__dsc_incm2Elfouhaily_Vtx_normp2(inc_m)
+        elif order == 1:
+            if ascending:
+                return self.__asc_incm2Elfouhaily_Vtx_normp1(inc_m)
+            else:
+                return self.__dsc_incm2Elfouhaily_Vtx_normp1(inc_m)
+        else:
+            print("Elfouhaily polarization vectors only defined for order 1 (KA) and 2")
 
 # %%
 if __name__ == '__main__':
