@@ -215,8 +215,8 @@ class BistaticRadarGeometry(object):
         -------
 
         """
-        cmp_nrth = self.swth_r.inc2northing(np.radians(inc_m), ascending=ascending)
-        ref_nrth = self.swth_t.inc2northing(np.radians(inc_m), ascending=ascending)
+        cmp_nrth = self.swth_r.inc2northing(inc_m, ascending=ascending)
+        ref_nrth = self.swth_t.inc2northing(inc_m, ascending=ascending)
         return np.degrees(cmp_nrth - ref_nrth)
 
     def inc2dot_r_b(self, inc, ascending=True):
