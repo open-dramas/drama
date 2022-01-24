@@ -206,3 +206,15 @@ class TestJ2_Kepler(unittest.TestCase):
 
         r_eci_expected = np.array([self.r_2h, self.r_3h])
         np.testing.assert_allclose(r_eci / 1e3, r_eci_expected, atol=self.r_eci_atol)
+
+    def test_OrbitalParameters_indexing(self):
+        """Test the indexing of the OrbitalParameters instance returned by j2_keppler.
+        """
+        delta_t = np.array([2, 3]) * 3600
+        _, orb_p = d_two_body.j2_kepler(
+            delta_t, self.a, self.e, self.i, self.raan, self.arg_p, self.true_anomaly
+        )
+        _, orb_p_at_2h = d_two_body.j2_kepler(
+            delta_t[0], self.a, self.e, self.i, self.raan, self.arg_p, self.true_anomaly
+        )
+        np.testing.assert_allclose(orb_p[0].arg_p, orb_p_at_2h.arg_p, atol=self.r_eci_atol)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 from collections import namedtuple
 from dataclasses import dataclass
-import collections
+import collections.abc
 import copy
 
 import numpy as np
@@ -32,7 +32,7 @@ class OrbitParameters:
         op = copy.copy(self)
         op_vars = vars(op)
         for k in op_vars:
-            if isinstance(op_vars[k], (collections.Sequence, np.ndarray)):
+            if isinstance(op_vars[k], (collections.abc.Sequence, np.ndarray)):
                 op_vars[k] = op_vars[k][key]
         return op
 
