@@ -156,6 +156,7 @@ class CompanionPolarizations(BistaticRadarGeometry):
         self.IOrot = np.arctan2(np.sum(self.qO * self.qV, axis=-1), np.sum(self.qO * self.qH, axis=-1)) - np.pi/2
         #self.qO = self.qO / np.linalg.norm(self.qO, axis=2)[..., np.newaxis]
         # Principal Polarizations
+        # Receive
         # Mayor
         aux = self.r_v_t + self.r_v_r
         self.qM = np.cross(np.cross(aux, z_n, axis=-1),
@@ -164,7 +165,18 @@ class CompanionPolarizations(BistaticRadarGeometry):
         # Minor
         self.qm = np.cross( self.qM, self.r_v_r, axis=-1)
         self.PRProt = np.arctan2(np.sum(self.qM * self.qV, axis=-1), np.sum(self.qM * self.qH, axis=-1)) - np.pi/2
+        # Transmit Polarizations
+        self.pH = np.cross(z_n, self.r_v_t, axis=-1)
+        self.pH = self.pH / np.linalg.norm(self.pH, axis=2)[..., np.newaxis]
+        self.pV = np.cross(self.r_v_t, self.pH, axis=-1)
+        self.pV = self.pV / np.linalg.norm(self.pV, axis=2)[..., np.newaxis]
 
+        self.pM = np.cross(np.cross(aux, z_n, axis=-1),
+                           self.r_v_t, axis=-1)
+        self.pM = self.pM / np.linalg.norm(self.pM, axis=2)[..., np.newaxis]
+        # Minor
+        self.pm = np.cross( self.pM, self.r_v_t, axis=-1)
+        self.PTProt = np.arctan2(np.sum(self.pM * self.pV, axis=-1), np.sum(self.pM * self.pH, axis=-1)) - np.pi/2
 
         self.ready = True
         # Initialize latitude
@@ -213,6 +225,13 @@ class CompanionPolarizations(BistaticRadarGeometry):
             bounds_error=False,
             fill_value=np.NaN,
         )
+        self.__asc_incm2PTProt = interpolate.interp1d(
+            self.swth_t.master_inc[self.__asc_latind],
+            self.PTProt[self.__asc_latind],
+            "linear",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
         # Descending
         self.__dsc_incm2IOrot = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
@@ -224,6 +243,13 @@ class CompanionPolarizations(BistaticRadarGeometry):
         self.__dsc_incm2PRProt = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.PRProt[self.__dsc_latind],
+            "linear",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        self.__dsc_incm2PTProt = interpolate.interp1d(
+            self.swth_t.master_inc[self.__dsc_latind],
+            self.PTProt[self.__dsc_latind],
             "linear",
             bounds_error=False,
             fill_value=np.NaN,
@@ -383,6 +409,26 @@ class CompanionPolarizations(BistaticRadarGeometry):
             return self.__asc_incm2PRProt(inc_m)
         else:
             return self.__dsc_incm2PRProt(inc_m)
+
+    def inc2PTProt(self, inc_m, ascending=True):
+        """ Returns the rotation of the In-plane out-of-plane basis
+            w.r.t. the H-V basis
+
+        Parameters
+        ----------
+        inc :
+
+        ascending :
+             (Default value = True)
+
+        Returns
+        -------
+
+        """
+        if ascending:
+            return self.__asc_incm2PTProt(inc_m)
+        else:
+            return self.__dsc_incm2PTProt(inc_m)
 
     def inc2Elfouhailiyrot(self, inc_m, ascending=True, order=2):
         """ Returns the rotation of the second-order scattering According
