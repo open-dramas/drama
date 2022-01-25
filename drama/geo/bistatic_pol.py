@@ -259,6 +259,7 @@ class CompanionPolarizations(BistaticRadarGeometry):
         # Ascending
         theta_i = self.swth_t.master_inc[self.__asc_latind]
         theta_s = self.inc2slave_inc(theta_i, ascending=True)
+        psi_pm = self.PTProt[self.__asc_latind]
         phi_s = self.inc2bistatic_angle_az(theta_i, ascending=True)
         (rot_ang_1, rot_ang_2, rot_ang_tot,
          Ps1, Ps2, Ps_tot) = elfouhaily(np.pi/2, 0,
@@ -313,9 +314,35 @@ class CompanionPolarizations(BistaticRadarGeometry):
             bounds_error=False,
             fill_value=np.NaN,
         )
+        # q_m (minor PTP) tx
+        (rot_ang_1, rot_ang_2, rot_ang_tot,
+         Ps1, Ps2, Ps_tot) = elfouhaily(psi_pm, 0,
+                                        theta_i, phi_s,
+                                        theta_s)
+        self.__asc_incm2Elfouhaily_pmtx_normp2 = interpolate.interp1d(
+            self.swth_t.master_inc[self.__asc_latind],
+            np.linalg.norm(Ps_tot, axis=-1),
+            "linear",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        # q_M (mayor PTP) tx
+        (rot_ang_1, rot_ang_2, rot_ang_tot,
+         Ps1, Ps2, Ps_tot) = elfouhaily(psi_pm + np.pi/2, 0,
+                                        theta_i, phi_s,
+                                        theta_s)
+        self.__asc_incm2Elfouhaily_pMtx_normp2 = interpolate.interp1d(
+            self.swth_t.master_inc[self.__asc_latind],
+            np.linalg.norm(Ps_tot, axis=-1),
+            "linear",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        ############
         # Descending
         theta_i = self.swth_t.master_inc[self.__dsc_latind]
         theta_s = self.inc2slave_inc(theta_i, ascending=False)
+        psi_pm = self.PTProt[self.__dsc_latind]
         phi_s = self.inc2bistatic_angle_az(theta_i, ascending=False)
         (rot_ang_1, rot_ang_2, rot_ang_tot,
          Ps1, Ps2, Ps_tot) = elfouhaily(np.pi/2, 0,
@@ -363,6 +390,30 @@ class CompanionPolarizations(BistaticRadarGeometry):
             fill_value=np.NaN,
         )
         self.__dsc_incm2Elfouhaily_Htx_normp2 = interpolate.interp1d(
+            self.swth_t.master_inc[self.__dsc_latind],
+            np.linalg.norm(Ps_tot, axis=-1),
+            "linear",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        # q_m (minor PTP) tx
+        (rot_ang_1, rot_ang_2, rot_ang_tot,
+         Ps1, Ps2, Ps_tot) = elfouhaily(psi_pm, 0,
+                                        theta_i, phi_s,
+                                        theta_s)
+        self.__dsc_incm2Elfouhaily_pmtx_normp2 = interpolate.interp1d(
+            self.swth_t.master_inc[self.__dsc_latind],
+            np.linalg.norm(Ps_tot, axis=-1),
+            "linear",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        # q_M (mayor PTP) tx
+        (rot_ang_1, rot_ang_2, rot_ang_tot,
+         Ps1, Ps2, Ps_tot) = elfouhaily(psi_pm + np.pi/2, 0,
+                                        theta_i, phi_s,
+                                        theta_s)
+        self.__dsc_incm2Elfouhaily_pMtx_normp2 = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             np.linalg.norm(Ps_tot, axis=-1),
             "linear",
@@ -499,6 +550,26 @@ class CompanionPolarizations(BistaticRadarGeometry):
                     return self.__dsc_incm2Elfouhaily_Htx_normp1(inc_m)
             else:
                 print("Elfouhaily polarization vectors only defined for order 1 (KA) and 2")
+        elif (txpol == 'M' or txpol == 'qM'):
+            if order == 2:
+                if ascending:
+                    return self.__asc_incm2Elfouhaily_pMtx_normp2(inc_m)
+                else:
+                    return self.__dsc_incm2Elfouhaily_pMtx_normp2(inc_m)
+            elif order == 1:
+                return 1 + np.zeros_like(inc_m)
+            else:
+                print("Elfouhaily polarization vectors only defined for order 1 (KA) and 2")
+        elif (txpol == 'm' or txpol == 'qm'):
+            if order == 2:
+                if ascending:
+                    return self.__asc_incm2Elfouhaily_pmtx_normp2(inc_m)
+                else:
+                    return self.__dsc_incm2Elfouhaily_pmtx_normp2(inc_m)
+            elif order == 1:
+                return 1 + np.zeros_like(inc_m)
+            else:
+                print("Elfouhaily polarization vectors only defined for order 1 (KA) and 2")
         else:
             print("txpol can be H or V")
 
@@ -549,3 +620,10 @@ if __name__ == '__main__':
     (rot_ang_1, rot_ang_2, rot_ang_tot, Ps1, Ps2, Ps_tot) = elfouhaily( 90, 0, theta_i, phi_s, theta_s )
     rot_ang_tot
     np.cross([1,1,0], [0,1,0])
+#%%
+    psi_i = np.pi/2 + np.zeros(5)
+    phi_i = 0
+    theta_i = np.radians(np.linspace(20,40,5))
+    phi_s = np.zeros_like(theta_i) + np.radians(30)
+    theta_s = theta_i - np.radians(5)
+    elfouhaily(psi_i, phi_i, theta_i,phi_s, theta_s )
