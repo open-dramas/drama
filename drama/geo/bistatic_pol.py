@@ -1,14 +1,6 @@
-import copy
-
 import numpy as np
 import scipy.interpolate as interpolate
 
-import drama.utils as drtls
-from drama import constants as const
-from drama.geo import geometry as geom
-from drama.geo.swath_geo import SingleSwath
-from drama.io import cfg as cfg
-from drama.orbits import sunsync_orbit as sso
 from drama.geo.derived_geo import BistaticRadarGeometry
 
 
