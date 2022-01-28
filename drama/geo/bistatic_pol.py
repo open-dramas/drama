@@ -179,10 +179,14 @@ class CompanionPolarizations(BistaticRadarGeometry):
     @property
     def lat(self):
         """ """
-        return self.__lat
+        return self._lat
 
     @lat.setter
     def lat(self, lat):
+        """ """
+        self.set_lat(lat)
+
+    def set_lat(self, lat):
         """
 
         Parameters
@@ -193,9 +197,11 @@ class CompanionPolarizations(BistaticRadarGeometry):
         -------
 
         """
+
         if not self.ready:
             return None
-        self.__lat = lat
+        super().set_lat(lat)
+        self._lat = lat
         mid_range = int(self.swth_t.lats.shape[1] / 2)
         lats = self.swth_t.lats
         asclats = lats[self.swth_t.asc_idx[0] : self.swth_t.asc_idx[1], mid_range]
