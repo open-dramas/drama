@@ -214,21 +214,21 @@ class CompanionPolarizations(BistaticRadarGeometry):
         self.__asc_incm2IOrot = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.IOrot[self.__asc_latind],
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
         self.__asc_incm2PRProt = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.PRProt[self.__asc_latind],
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
         self.__asc_incm2PTProt = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.PTProt[self.__asc_latind],
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
@@ -236,21 +236,21 @@ class CompanionPolarizations(BistaticRadarGeometry):
         self.__dsc_incm2IOrot = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.IOrot[self.__dsc_latind],
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
         self.__dsc_incm2PRProt = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.PRProt[self.__dsc_latind],
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
         self.__dsc_incm2PTProt = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.PTProt[self.__dsc_latind],
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
@@ -270,28 +270,28 @@ class CompanionPolarizations(BistaticRadarGeometry):
         self.__asc_incm2Elfouhailyrot_vtx = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             rot_ang_tot,
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
         self.__asc_incm2KArot_vtx = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             rot_ang_1,
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
         self.__asc_incm2Elfouhaily_Vtx_normp1 = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             np.linalg.norm(Ps1, axis=-1),
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
         self.__asc_incm2Elfouhaily_Vtx_normp2 = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             np.linalg.norm(Ps_tot, axis=-1),
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
@@ -300,17 +300,31 @@ class CompanionPolarizations(BistaticRadarGeometry):
          Ps1, Ps2, Ps_tot) = elfouhaily(0, 0,
                                         theta_i, phi_s,
                                         theta_s)
+        self.__asc_incm2Elfouhailyrot_htx = interpolate.interp1d(
+            self.swth_t.master_inc[self.__asc_latind],
+            rot_ang_tot,
+            "quadratic",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        self.__asc_incm2KArot_htx = interpolate.interp1d(
+            self.swth_t.master_inc[self.__asc_latind],
+            rot_ang_1,
+            "quadratic",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
         self.__asc_incm2Elfouhaily_Htx_normp1 = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             np.linalg.norm(Ps1, axis=-1),
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
         self.__asc_incm2Elfouhaily_Htx_normp2 = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             np.linalg.norm(Ps_tot, axis=-1),
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
@@ -322,7 +336,7 @@ class CompanionPolarizations(BistaticRadarGeometry):
         self.__asc_incm2Elfouhaily_pmtx_normp2 = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             np.linalg.norm(Ps_tot, axis=-1),
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
@@ -334,7 +348,7 @@ class CompanionPolarizations(BistaticRadarGeometry):
         self.__asc_incm2Elfouhaily_pMtx_normp2 = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             np.linalg.norm(Ps_tot, axis=-1),
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
@@ -352,28 +366,28 @@ class CompanionPolarizations(BistaticRadarGeometry):
         self.__dsc_incm2Elfouhailyrot_vtx = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             rot_ang_tot,
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
         self.__dsc_incm2KArot_vtx = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             rot_ang_1,
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
         self.__dsc_incm2Elfouhaily_Vtx_normp1 = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             np.linalg.norm(Ps1, axis=-1),
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
         self.__dsc_incm2Elfouhaily_Vtx_normp2 = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             np.linalg.norm(Ps_tot, axis=-1),
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
@@ -382,17 +396,31 @@ class CompanionPolarizations(BistaticRadarGeometry):
          Ps1, Ps2, Ps_tot) = elfouhaily(np.pi/2, 0,
                                         theta_i, phi_s,
                                         theta_s)
+        self.__dsc_incm2Elfouhailyrot_htx = interpolate.interp1d(
+            self.swth_t.master_inc[self.__dsc_latind],
+            rot_ang_tot,
+            "quadratic",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        self.__dsc_incm2KArot_htx = interpolate.interp1d(
+            self.swth_t.master_inc[self.__dsc_latind],
+            rot_ang_1,
+            "quadratic",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
         self.__dsc_incm2Elfouhaily_Htx_normp1 = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             np.linalg.norm(Ps1, axis=-1),
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
         self.__dsc_incm2Elfouhaily_Htx_normp2 = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             np.linalg.norm(Ps_tot, axis=-1),
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
@@ -404,7 +432,7 @@ class CompanionPolarizations(BistaticRadarGeometry):
         self.__dsc_incm2Elfouhaily_pmtx_normp2 = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             np.linalg.norm(Ps_tot, axis=-1),
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
@@ -416,7 +444,7 @@ class CompanionPolarizations(BistaticRadarGeometry):
         self.__dsc_incm2Elfouhaily_pMtx_normp2 = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             np.linalg.norm(Ps_tot, axis=-1),
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
@@ -481,7 +509,7 @@ class CompanionPolarizations(BistaticRadarGeometry):
         else:
             return self.__dsc_incm2PTProt(inc_m)
 
-    def inc2Elfouhailiyrot(self, inc_m, ascending=True, order=2):
+    def inc2Elfouhailiyrot(self, inc_m, ascending=True, order=2, txpol='V'):
         """ Returns the rotation of the second-order scattering According
         Elfouhaily '99
 
@@ -496,18 +524,32 @@ class CompanionPolarizations(BistaticRadarGeometry):
         -------
 
         """
-        if order == 2:
-            if ascending:
-                return self.__asc_incm2Elfouhailyrot_vtx(inc_m)
+        if (txpol == 'V' or txpol == 'v'):
+            if order == 2:
+                if ascending:
+                    return self.__asc_incm2Elfouhailyrot_vtx(inc_m)
+                else:
+                    return self.__dsc_incm2Elfouhailyrot_vtx(inc_m)
+            elif order == 1:
+                if ascending:
+                    return self.__asc_incm2KArot_vtx(inc_m)
+                else:
+                    return self.__dsc_incm2KArot_vtx(inc_m)
             else:
-                return self.__dsc_incm2Elfouhailyrot_vtx(inc_m)
-        elif order == 1:
-            if ascending:
-                return self.__asc_incm2KArot_vtx(inc_m)
+                print("Elfouhaily rotations only defined for order 1 (KA) and 2")
+        elif (txpol == 'H' or txpol == 'h'):
+            if order == 2:
+                if ascending:
+                    return self.__asc_incm2Elfouhailyrot_htx(inc_m)
+                else:
+                    return self.__dsc_incm2Elfouhailyrot_htx(inc_m)
+            elif order == 1:
+                if ascending:
+                    return self.__asc_incm2KArot_htx(inc_m)
+                else:
+                    return self.__dsc_incm2KArot_htx(inc_m)
             else:
-                return self.__dsc_incm2KArot_vtx(inc_m)
-        else:
-            print("Elfouhaily rotations only defined for order 1 (KA) and 2")
+                print("Elfouhaily rotations only defined for order 1 (KA) and 2")
 
     def inc2Elfouhailiynorm(self, inc_m, ascending=True, order=2, txpol='V'):
         """ Returns the norm of the scattering polarization vector according
