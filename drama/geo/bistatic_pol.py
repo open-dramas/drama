@@ -146,6 +146,7 @@ class CompanionPolarizations(BistaticRadarGeometry):
             self.qO = - self.qO
         # In-plane
         self.qI = np.cross(self.qO, self.r_v_r, axis=-1)
+        self.pI = np.cross(self.qO, self.r_v_t, axis=-1)
         # Rotation w.r.t. H-V
         self.IOrot = np.arctan2(np.sum(self.qO * self.qV, axis=-1), np.sum(self.qO * self.qH, axis=-1)) - np.pi/2
         #self.qO = self.qO / np.linalg.norm(self.qO, axis=2)[..., np.newaxis]
