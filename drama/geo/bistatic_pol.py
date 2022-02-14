@@ -149,6 +149,7 @@ class CompanionPolarizations(BistaticRadarGeometry):
         self.pI = np.cross(self.qO, self.r_v_t, axis=-1)
         # Rotation w.r.t. H-V
         self.IOrot = np.arctan2(np.sum(self.qO * self.qV, axis=-1), np.sum(self.qO * self.qH, axis=-1)) - np.pi/2
+
         #self.qO = self.qO / np.linalg.norm(self.qO, axis=2)[..., np.newaxis]
         # Principal Polarizations
         # Receive
@@ -172,7 +173,7 @@ class CompanionPolarizations(BistaticRadarGeometry):
         # Minor
         self.pm = np.cross( self.pM, self.r_v_t, axis=-1)
         self.PTProt = np.arctan2(np.sum(self.pM * self.pV, axis=-1), np.sum(self.pM * self.pH, axis=-1)) - np.pi/2
-
+        self.IOTrot = np.arctan2(np.sum(self.qO * self.pV, axis=-1), np.sum(self.qO * self.pH, axis=-1)) - np.pi/2
         self.ready = True
         # Initialize latitude
         self.lat = 0
@@ -219,6 +220,13 @@ class CompanionPolarizations(BistaticRadarGeometry):
             bounds_error=False,
             fill_value=np.NaN,
         )
+        self.__asc_incm2IOTrot = interpolate.interp1d(
+            self.swth_t.master_inc[self.__asc_latind],
+            self.IOTrot[self.__asc_latind],
+            "quadratic",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
         self.__asc_incm2PRProt = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.PRProt[self.__asc_latind],
@@ -237,6 +245,13 @@ class CompanionPolarizations(BistaticRadarGeometry):
         self.__dsc_incm2IOrot = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.IOrot[self.__dsc_latind],
+            "quadratic",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        self.__dsc_incm2IOTrot = interpolate.interp1d(
+            self.swth_t.master_inc[self.__dsc_latind],
+            self.IOTrot[self.__dsc_latind],
             "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
@@ -469,6 +484,26 @@ class CompanionPolarizations(BistaticRadarGeometry):
             return self.__asc_incm2IOrot(inc_m)
         else:
             return self.__dsc_incm2IOrot(inc_m)
+
+    def inc2IOTrot(self, inc_m, ascending=True):
+        """ Returns the rotation of the In-plane out-of-plane transmit basis
+            w.r.t. the H-V basis
+
+        Parameters
+        ----------
+        inc :
+
+        ascending :
+             (Default value = True)
+
+        Returns
+        -------
+
+        """
+        if ascending:
+            return self.__asc_incm2IOTrot(inc_m)
+        else:
+            return self.__dsc_incm2IOTrot(inc_m)
 
     def inc2PRProt(self, inc_m, ascending=True):
         """ Returns the rotation of the In-plane out-of-plane basis
