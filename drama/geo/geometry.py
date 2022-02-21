@@ -672,10 +672,10 @@ def ecef_to_geodetic(ecef: npt.ArrayLike) -> np.ndarray:
 
     a = const.r_equatorial["wgs84"]
     b = const.r_polar["wgs84"]
-    
+
     e = np.sqrt((a ** 2 - b ** 2) / a ** 2)
     e_prime = np.sqrt((a ** 2 - b ** 2) / b ** 2)
-    
+
     p = np.sqrt(x ** 2 + y ** 2)
     theta = np.arctan2(z * a, p * b)
 
@@ -736,7 +736,6 @@ def r_eci_to_ecef(epoch: Union[datetime, Iterable[datetime]]) -> np.ndarray:
 def pt_get_intersection_ellipsoid(position, direction):
     """Calculate intercept point of antenna look direction with ellipsoid.
 
-    :author: Thomas Boerner, Paco Lopez-Dekker
 
     Parameters
     ----------
@@ -956,6 +955,10 @@ def create_LoS(
 def antenna_axes(ant_x, ant_y):
     """Calculate principal axes of antenna.
 
+    The x-axis is defined as the axis-orthogonal to the antenna, to be
+    consistent with the x-axis = (ground) range convention. The antenna plane is
+    y-z plane.
+
     Parameters
     ----------
     ant_x : ndarray
@@ -1023,7 +1026,9 @@ def companion_pointing(swpts, r_ecef, v_ecef, tilt=0):
         LoS_s_near.reshape((Npts, 1, 3)) * (1 - w) + LoS_s_far.reshape((Npts, 1, 3)) * w
     )
     swpts_s = pt_get_intersection_ellipsoid(r_ecef, LoS_s)
-
+    # This is to define a reference frame with respect to a zero-Doppler
+    # aligned but elevation-tilted antenna. This is useful as one would typically
+    # mount the antenna tilted and then rotate the companion satellite
     LoS_s_ZD = create_LoS(
         r_ecef, v_ecef, np.array([np.radians(tilt)]), force_zero_Doppler=True
     )
@@ -1040,22 +1045,45 @@ def companion_pointing(swpts, r_ecef, v_ecef, tilt=0):
         r_ecef, v_ecef, np.array([np.pi / 2]), force_zero_Doppler=True
     ).reshape((Npts, 3))
     SE_sref_x_n, SE_sref_y_n, SE_sref_z_n = antenna_axes(LoS_hor, v_ecef)
-    rot_SE = np.stack((SE_x_n, SE_y_n, SE_z_n), axis=2)
-    rot_ref_SE = np.stack((SE_ref_x_n, SE_ref_y_n, SE_ref_z_n), axis=2)
-    sat_ref_SE = np.stack((SE_sref_x_n, SE_sref_y_n, SE_sref_z_n), axis=2)
-    rot_xyz_sat = np.einsum("ijk,ikl->ijl", rot_SE, np.linalg.inv(rot_ref_SE))
-
-    tmp = np.einsum("ijk,ikl->ijl", rot_xyz_sat, sat_ref_SE)
-    rot_sat = np.einsum("ijk,ikl->ijl", np.linalg.inv(sat_ref_SE), tmp)
+    # This converts from coordinates in antenna coordinates to ecef
+    # We create a n x 3 x 3 matrix
+    # Each column (axis=1) contains a unit vector
+    # so rot_SE \cdot tranpose([1,0,0]) would give the ECEF vector corresponding
+    # to the x-axis
+    rot_SE = ant2ecef = np.stack((SE_x_n, SE_y_n, SE_z_n), axis=2)
+    # ZD antenna coordinates to ecef
+    rot_ref_SE = rant2ecef = np.stack((SE_ref_x_n, SE_ref_y_n, SE_ref_z_n), axis=2)
+    # sat coordinates to ecef
+    sat_ref_SE = sat2ecef = np.stack((SE_sref_x_n, SE_sref_y_n, SE_sref_z_n), axis=2)
+    # ant2ecef \cdot ecef2zd = ?
+    # rot_xyz_sat =  np.einsum("ijk,ikl->ijl", ant2ecef, np.linalg.inv(rant2ecef))
+    # PLD 2022/01/03 inverting this, since it seems wrong
+    # ecef2zd \ cdot ant2ecef =  ant2zd
+    ant2rant = np.einsum("ijk,ikl->ijl", np.linalg.inv(rant2ecef), ant2ecef)
+    # Required rotation of satellite in satellite coordinates
+    # rot_sat = sat2rant^-1 \cdot rot_rant2ant \cdot sat2rant
+    # ant2zd \cdot sat2ecef
+    # In zd coordinates, required rotation
+    rot_rant2ant = np.einsum("ijk,ikl->ijl", np.linalg.inv(rant2ecef), ant2ecef)
+    # Now we need sat2zd
+    sat2rant = np.einsum("ijk,ikl->ijl", np.linalg.inv(rant2ecef), sat2ecef)
+    tmp = np.einsum("ijk,ikl->ijl", rot_rant2ant, sat2rant)
+    rot_sat = np.einsum("ijk,ikl->ijl", np.linalg.inv(sat2rant), tmp)
+    # PDL 2022/01/04 removed following three lines
+    #tmp = np.einsum("ijk,ikl->ijl", rot_xyz_sat, sat2ecef)
+    # ecef2sat \cdot ant2ecef \cdot ecef2zd \cdot sat2ecef
+    #rot_sat = np.einsum("ijk,ikl->ijl", np.linalg.inv(sat2ecef), tmp)
     #    for u_ind in np.arange(0, r_m.shape[0], 100):
     #        LOS_m =
     rxyz = np.zeros((Npts, 3))
     for u_ind in range(r_ecef.shape[0]):
         rxyz[u_ind] = np.array(trans.euler_from_matrix(rot_sat[u_ind], axes="rxyz"))
+        # PLD 2022/01/03
+        # rxyz[u_ind] = np.array(trans.euler_from_matrix(ant2rant[u_ind], axes="rxyz"))
     companion_rot = namedtuple(
         "sar_rotations", ["ant_xyz", "sat_xyz", "sat", "euler_xyz"]
     )
-    return companion_rot(rot_SE, rot_xyz_sat, rot_sat, rxyz)
+    return companion_rot(rot_SE, sat_ref_SE, rot_sat, rxyz)
 
 
 def geo_to_zero_doppler(lat, lon, alt, Single_orbData):

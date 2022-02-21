@@ -305,7 +305,7 @@ class KeplerianOrbit(object):
         omega_earth = const.omega_earth  # omega earth
 
         # Print Parameters
-        if verbose:
+        if (verbose or self.verbose):
             print(" Parameters:     ")
             print(" -----------     ")
             print(" Inclination:    ", self.i, "deg")
