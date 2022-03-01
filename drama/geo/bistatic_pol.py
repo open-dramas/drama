@@ -115,18 +115,30 @@ def elfouhaily( psi_i, phi_i, theta_i,
 
 
 class CompanionPolarizations(BistaticRadarGeometry):
-    """This class calculates useful geometric relations.
+    """
+    This class calculates useful geometric relations.
 
     Parameters
     ----------
-    par_file :
-        parameter file defining orbit, etc
-    companion_delay :
+    par_file : str or pathlib.Path
+        Parameter file defining orbit, etc
+    companion_delay : float
         separation in seconds of companion satellite
 
-    Returns
-    -------
-
+    Attributes
+    ----------
+    qH : np.array
+        Receive horizontal polarisation vector.
+    qV: np.array
+        Receive vertical polarisation vector.
+    qO: np.array
+        Receive out-of-plane polarisation vector.
+    qI: np.array
+        Receive in-plane polarisation vector.
+    pI: np.array
+        Transmit in-plane polarisation vector.
+    IOrot : np.array
+        Rotation matrix from HV basis to IO basis.
     """
     def __init__(self, par_file, companion_delay=None):
         self.ready = False
@@ -153,7 +165,7 @@ class CompanionPolarizations(BistaticRadarGeometry):
         #self.qO = self.qO / np.linalg.norm(self.qO, axis=2)[..., np.newaxis]
         # Principal Polarizations
         # Receive
-        # Mayor
+        # Major
         aux = self.r_v_t + self.r_v_r
         self.qM = np.cross(np.cross(aux, z_n, axis=-1),
                            self.r_v_r, axis=-1)

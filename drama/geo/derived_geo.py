@@ -72,7 +72,7 @@ class BistaticRadarGeometry(object):
         self.r_v_r = self.r_r / self.r_n_r[:,:, np.newaxis]
         # Monostatic equivalent
         # we do not want to normalize here, since the loss in the maginute (w.r.t. 2, for the monostatic case)
-        # is useful information a it applies also to the effective wavenumber.
+        # is useful information as it applies also to the effective wavenumber.
         self.r_2w_me = self.r_v_t + self.r_v_r
         # angle of incidence for ME
         self.k_scaling_me = np.linalg.norm(self.r_2w_me, axis=-1)
