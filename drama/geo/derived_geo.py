@@ -343,18 +343,21 @@ class BistaticRadarGeometry(object):
             return self._dsc_incm2k_scaling_me(inc)
 
     def inc2bistatic_angle_az(self, inc_m, ascending=True):
-        """ Returns the azimuth projected bistatic angle
+        """
+        Calculates the azimuth projected bistatic angle.
 
         Parameters
         ----------
-        inc :
-
-        ascending :
-             (Default value = True)
+        inc : float or ndarray
+            Incidence angle on the surface.
+        ascending : bool
+            If true, return the results for the ascending par of the orbit
+            (Default value = True).
 
         Returns
         -------
-
+        float or ndarray
+            The bistatic angle between the two instruments.
         """
         cmp_nrth = self.swth_r.inc2northing(inc_m, ascending=ascending)
         ref_nrth = self.swth_t.inc2northing(inc_m, ascending=ascending)
