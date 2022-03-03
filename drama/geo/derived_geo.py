@@ -514,6 +514,25 @@ class BistaticRadarGeometry(object):
         return kv
 
     def inc2specsup(self, inc, mode='IWS', ascending=True, f0=None):
+        """Short summary.
+
+        Parameters
+        ----------
+        inc : float
+            incidence angle of incident wave (radians).
+        mode : string
+            'IWS' (default).
+        ascending : bool
+            Self-explainatory.
+        f0 : float
+            carrier frequency to superseed value read from config file.
+
+        Returns
+        -------
+        dictionary
+            Corners of spectral support region and other goodies.
+
+        """
         if ascending:
             orbind = self.__asc_latind
         else:
@@ -541,8 +560,38 @@ class BistaticRadarGeometry(object):
         return {'inc': inc, 'dbw': proc_bw, 'pbw': pulse_bw,
                 'specsup': (v11, v21, v12, v22), 'center': kv0,  'bisect': (bs0, bs1) }
 
-    def spectral_mask(self, inc, daz, mode='IWS', ascending=True, f0=None, drg=None, baseband=False,
-                      Nx=128, Ny=128):
+    def spectral_mask(self, inc, daz, mode='IWS', ascending=True, f0=None, drg=None,
+                      baseband=False, Nx=128, Ny=128):
+        """Short summary.
+
+        Parameters
+        ----------
+        inc : float
+            incidence angle of incident wave (radians).
+        daz : float
+            Azimuth sampling of focused imate, in m.
+        mode : string
+            'IWS' (default).
+        ascending : bool
+            Self-explainatory.
+        f0 : float
+            carrier frequency to superseed value read from config file.
+        drg : float
+            Range sampling of focused imate, in m. If not given an oversampling of
+            1.1 is assumed.
+        baseband : bool
+            If True, spectrum is centered at zero.
+        Nx : int
+            number of kx samples.
+        Ny : int
+            number of ky samples.
+
+        Returns
+        -------
+        dictionary
+            Spectral support mask and kx and ky vectors.
+
+        """
         #from matplotlib.collections import PatchCollection
         from matplotlib.path import Path
         support = self.inc2specsup(inc, mode=mode, ascending=ascending, f0=f0)
@@ -627,7 +676,7 @@ if __name__ == '__main__':
     plt.plot(inc, np.degrees(np.arctan(sgrad_r_b[:,1]/sgrad_r_b[:,0])))
     # plt.plot(inc, dta2 * 7e3, linewidth=2)
 #%%
-    specmask = bsgeo.spectral_mask(np.radians(30), 10, drg=2.5, baseband=True)
+    specmask = bsgeo.spectral_mask(np.radians(30), 10, drg=2.5, baseband=False, ascending=False)
     plt.figure()
     plt.imshow(specmask["mask"], origin='lower')
     plt.figure()
