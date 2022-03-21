@@ -589,7 +589,7 @@ class SingleOrbit(object):
         else:
             self.companion = False
         self.mean_anomaly_0 = (
-            self.mean_anomaly_0 + self.companion_delay / self.t_orb * 2 * np.pi
+            self.mean_anomaly_0 - self.companion_delay / self.t_orb * 2 * np.pi
         )
         self.asc_node_c = self.asc_node
         keporb = KeplerianOrbit(
