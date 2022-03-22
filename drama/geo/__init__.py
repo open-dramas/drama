@@ -20,6 +20,7 @@ from drama.geo.geometry import (
     eci_to_ecef,
     create_LoS,
     QuickRadarGeometry,
+    companion_pointing,
 )
 from drama.geo.interferometry import Baseline
 from drama.geo.timing import (

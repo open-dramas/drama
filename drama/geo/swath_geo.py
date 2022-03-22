@@ -895,19 +895,22 @@ class SingleSwathBistatic(object):
         else:
             return self.__dsc_incm2norths(inc)
 
-    def inc2bist_ang_az(self, inc, ascending=True):
+    def inc2bistatic_angle_az(self, inc, ascending=True):
         """
+        Calculates the azimuth projected bistatic angle.
 
         Parameters
         ----------
-        inc :
-
-        ascending :
-             (Default value = True)
+        inc : float or ndarray
+            Incidence angle on the surface.
+        ascending : bool
+            If true, return the results for the ascending par of the orbit
+            (Default value = True).
 
         Returns
         -------
-
+        float or ndarray
+            The bistatic angle between the two instruments.
         """
         if ascending:
             return self.__asc_incm2northm(inc) - self.__asc_incm2norths(inc)

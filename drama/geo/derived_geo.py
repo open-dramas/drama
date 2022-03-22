@@ -1,12 +1,8 @@
-import copy
 import numpy as np
 import scipy.interpolate as interpolate
-import drama.utils as drtls
-from drama import constants as const
+
 from drama.geo import geometry as geom
 from drama.geo.swath_geo import SingleSwath
-from drama.io import cfg as cfg
-from drama.orbits import sunsync_orbit as sso
 
 
 class BistaticRadarGeometry(object):
@@ -29,12 +25,28 @@ class BistaticRadarGeometry(object):
     """
     def __init__(self, par_file, companion_delay=None):
         self.swth_t = SingleSwath(par_file=par_file)
+        # copy conf one level-up
+        self.conf = self.swth_t.conf
         if companion_delay is None:
             self.swth_r = self.swth_t
         else:
             self.swth_r = SingleSwath(par_file=par_file,
                                       companion_delay=companion_delay)
-
+        # Satellite pointing
+        companion_pointing = geom.companion_pointing(self.swth_t.xyz,
+                                                     self.swth_r.r_ecef,
+                                                     self.swth_r.v_ecef,tilt=90)
+        self.euler_xyz_satcoord = companion_pointing.euler_xyz
+        # transformation matrix from sat coordinates to local Coordinates
+        self.sat2ecef = companion_pointing.sat_xyz
+        self.local2ecef = np.stack((self.swth_t.local_x,
+                                    self.swth_t.local_y,
+                                    self.swth_t.local_z), axis=3)
+        self.sat2local = np.einsum("imkj,ikl->imjl", self.local2ecef, self.sat2ecef)
+        # antenna axes in sat Coordinates
+        self.antaxes_sat = companion_pointing.sat
+        # antenna axes in local Coordinates
+        self.antaxes_local = np.einsum("imjk,ikl->imjl", self.sat2local, companion_pointing.sat)
         self.los_t_ecef = self.swth_t.xyz - self.swth_t.r_ecef[:, np.newaxis, :]
         self.los_r_ecef = self.swth_t.xyz - self.swth_r.r_ecef[:, np.newaxis, :]
         # transform to local coordinate System
@@ -56,32 +68,43 @@ class BistaticRadarGeometry(object):
         self.v_r[..., 1] = np.sum(self.swth_r.v_ecef.reshape(ashp) * self.swth_t.local_y, axis=-1)
         self.v_r[..., 2] = np.sum(self.swth_r.v_ecef.reshape(ashp) * self.swth_t.local_z, axis=-1)
         # Magnitude (norm) of r_t and r_r
-        r_n_t = np.linalg.norm(self.r_t, axis=2)
-        r_n_r = np.linalg.norm(self.r_r, axis=2)
-        self.r_v_t = self.r_t / r_n_t[:,:, np.newaxis]
-        self.r_v_r = self.r_r / r_n_r[:,:, np.newaxis]
+        self.r_n_t = np.linalg.norm(self.r_t, axis=2)
+        self.r_n_r = np.linalg.norm(self.r_r, axis=2)
+        self.r_v_t = self.r_t / self.r_n_t[:,:, np.newaxis]
+        self.r_v_r = self.r_r / self.r_n_r[:,:, np.newaxis]
+        # Monostatic equivalent
+        # we do not want to normalize here, since the loss in the maginute (w.r.t. 2, for the monostatic case)
+        # is useful information as it applies also to the effective wavenumber.
+        self.r_2w_me = self.r_v_t + self.r_v_r
+        # angle of incidence for ME
+        self.k_scaling_me = np.linalg.norm(self.r_2w_me, axis=-1)
+        self.inc_me = np.arccos(np.abs(self.r_2w_me[...,2])/self.k_scaling_me)
+        self.k_scaling_me = self.k_scaling_me / 2
         # Time derivative of bistatic range
         v_t_rad = np.sum(self.v_t * self.r_v_t, axis=2)
         v_r_rad = np.sum(self.v_r * self.r_v_r, axis=2)
         self.dr_b = -v_t_rad - v_r_rad
         # Second derivative
-        self.ddr_b = ((np.sum(self.v_t**2, axis=2) - v_t_rad**2) / r_n_t
-                      + (np.sum(self.v_r**2, axis=2) - v_r_rad**2) / r_n_r)
+        self.ddr_b = ((np.sum(self.v_t**2, axis=2) - v_t_rad**2) / self.r_n_t
+                      + (np.sum(self.v_r**2, axis=2) - v_r_rad**2) / self.r_n_r)
         # Surface gradient of r_b
         self.sgrad_r_b = self.r_v_t[:, :, 0:2] + self.r_v_r[:, :, 0:2]
         # Surface gradient of dr_b (time-derivative of r_b)
-        self.sgrad_dr_b = ((v_t_rad[:,:, np.newaxis] * self.r_v_t[:, :, 0:2] - self.v_t[:, :, 0:2]) / r_n_t[:,:, np.newaxis]
-                           + (v_r_rad[:,:, np.newaxis] * self.r_v_r[:, :, 0:2] - self.v_r[:, :, 0:2]) / r_n_r[:,:, np.newaxis])
+        self.sgrad_dr_b = ((v_t_rad[:,:, np.newaxis] * self.r_v_t[:, :, 0:2] - self.v_t[:, :, 0:2]) / self.r_n_t[:,:, np.newaxis]
+                           + (v_r_rad[:,:, np.newaxis] * self.r_v_r[:, :, 0:2] - self.v_r[:, :, 0:2]) / self.r_n_r[:,:, np.newaxis])
         # Initialize latitude
         self.lat = 0
 
     @property
     def lat(self):
         """ """
-        return self.__lat
+        return self._lat
 
     @lat.setter
     def lat(self, lat):
+        self.set_lat(lat)
+
+    def set_lat(self, lat):
         """
 
         Parameters
@@ -92,7 +115,7 @@ class BistaticRadarGeometry(object):
         -------
 
         """
-        self.__lat = lat
+        self._lat = lat
         mid_range = int(self.swth_t.lats.shape[1] / 2)
         lats = self.swth_t.lats
         asclats = lats[self.swth_t.asc_idx[0] : self.swth_t.asc_idx[1], mid_range]
@@ -101,94 +124,249 @@ class BistaticRadarGeometry(object):
         self.__dsc_latind = np.argmin(np.abs(dsclats - lat)) + self.swth_t.asc_idx[1]
         self.swth_t.lat = lat
         self.swth_r.lat = lat
-        self.__asc_incm2dot_r_b = interpolate.interp1d(
+        self._asc_incm2dot_r_b = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.dr_b[self.__asc_latind],
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
-        self.__asc_incm2ddot_r_b = interpolate.interp1d(
+        self._asc_incm2ddot_r_b = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.ddr_b[self.__asc_latind],
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
-        self.__asc_incm2sgrad_r_b_x = interpolate.interp1d(
+        self._asc_incm2sgrad_r_b_x = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.sgrad_r_b[self.__asc_latind, :, 0],
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
-        self.__asc_incm2sgrad_r_b_y = interpolate.interp1d(
+        self._asc_incm2sgrad_r_b_y = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.sgrad_r_b[self.__asc_latind, :, 1],
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
-        self.__asc_incm2sgrad_dr_b_x = interpolate.interp1d(
+        self._asc_incm2sgrad_dr_b_x = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.sgrad_dr_b[self.__asc_latind, :, 0],
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
-        self.__asc_incm2sgrad_dr_b_y = interpolate.interp1d(
+        self._asc_incm2sgrad_dr_b_y = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.sgrad_dr_b[self.__asc_latind, :, 1],
-            "linear",
+            "quadratic",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        self._asc_incm2inc_me = interpolate.interp1d(
+            self.swth_t.master_inc[self.__asc_latind],
+            self.inc_me[self.__asc_latind, :],
+            "quadratic",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        self._asc_incm2k_scaling_me = interpolate.interp1d(
+            self.swth_t.master_inc[self.__asc_latind],
+            self.k_scaling_me[self.__asc_latind, :],
+            "quadratic",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        self._asc_incm2r_n_t = interpolate.interp1d(
+            self.swth_t.master_inc[self.__asc_latind],
+            self.r_n_t[self.__asc_latind, :],
+            "quadratic",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        self._asc_incm2r_n_r = interpolate.interp1d(
+            self.swth_t.master_inc[self.__asc_latind],
+            self.r_n_r[self.__asc_latind, :],
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
         # Descending
-        self.__dsc_incm2dot_r_b = interpolate.interp1d(
+        self._dsc_incm2dot_r_b = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.dr_b[self.__dsc_latind],
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
-        self.__dsc_incm2ddot_r_b = interpolate.interp1d(
+        self._dsc_incm2ddot_r_b = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.ddr_b[self.__dsc_latind],
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
-        self.__dsc_incm2sgrad_r_b_x = interpolate.interp1d(
+        self._dsc_incm2sgrad_r_b_x = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.sgrad_r_b[self.__dsc_latind, :, 0],
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
-        self.__dsc_incm2sgrad_r_b_y = interpolate.interp1d(
+        self._dsc_incm2sgrad_r_b_y = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.sgrad_r_b[self.__dsc_latind, :, 1],
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
-        self.__dsc_incm2sgrad_dr_b_x = interpolate.interp1d(
+        self._dsc_incm2sgrad_dr_b_x = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.sgrad_dr_b[self.__dsc_latind, :, 0],
-            "linear",
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
-        self.__dsc_incm2sgrad_dr_b_y = interpolate.interp1d(
+        self._dsc_incm2sgrad_dr_b_y = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.sgrad_dr_b[self.__dsc_latind, :, 1],
-            "linear",
+            "quadratic",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        self._dsc_incm2inc_me = interpolate.interp1d(
+            self.swth_t.master_inc[self.__dsc_latind],
+            self.inc_me[self.__dsc_latind, :],
+            "quadratic",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        self._dsc_incm2k_scaling_me = interpolate.interp1d(
+            self.swth_t.master_inc[self.__dsc_latind],
+            self.k_scaling_me[self.__dsc_latind, :],
+            "quadratic",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        self._dsc_incm2r_n_t = interpolate.interp1d(
+            self.swth_t.master_inc[self.__dsc_latind],
+            self.r_n_t[self.__dsc_latind, :],
+            "quadratic",
+            bounds_error=False,
+            fill_value=np.NaN,
+        )
+        self._dsc_incm2r_n_r = interpolate.interp1d(
+            self.swth_t.master_inc[self.__dsc_latind],
+            self.r_n_r[self.__dsc_latind, :],
+            "quadratic",
             bounds_error=False,
             fill_value=np.NaN,
         )
 
+    def inc2r_t(self, inc, ascending=True):
+        """ Returns range to transmitter
+
+        Parameters
+        ----------
+        inc : float or np.ndarray
+
+        ascending :
+             (Default value = True)
+
+        Returns
+        -------
+
+        """
+        if ascending:
+            return self._asc_incm2r_n_t(inc)
+        else:
+            return self._dsc_incm2r_n_t(inc)
+
+    def inc2r_r(self, inc, ascending=True):
+        """ Returns range to receiver
+
+        Parameters
+        ----------
+        inc : float or np.ndarray
+
+        ascending :
+             (Default value = True)
+
+        Returns
+        -------
+
+        """
+        if ascending:
+            return self._asc_incm2r_n_r(inc)
+        else:
+            return self._dsc_incm2r_n_r(inc)
+
+    def inc2me_inc(self, inc, ascending=True):
+        """ Returns angle of incidence of monostatic equivalent
+
+        Parameters
+        ----------
+        inc : float or np.ndarray
+
+        ascending :
+             (Default value = True)
+
+        Returns
+        -------
+
+        """
+        if ascending:
+            return self._asc_incm2inc_me(inc)
+        else:
+            return self._dsc_incm2inc_me(inc)
+
+    def inc2me_k_scaling(self, inc, ascending=True):
+        """ Returns the amplitude scaling of the bistatic wavenumber.
+        The result should be 1 in the monostatic case, and zero if the
+        bistatic angle is pi.
+
+        Parameters
+        ----------
+        inc : float or np.ndarray
+
+        ascending :
+             (Default value = True)
+
+        Returns
+        -------
+
+        """
+        if ascending:
+            return self._asc_incm2k_scaling_me(inc)
+        else:
+            return self._dsc_incm2k_scaling_me(inc)
+
     def inc2bistatic_angle_az(self, inc_m, ascending=True):
-        """ Returns the azimuth projected bistatic angle
+        """
+        Calculates the azimuth projected bistatic angle.
+
+        Parameters
+        ----------
+        inc : float or ndarray
+            Incidence angle on the surface.
+        ascending : bool
+            If true, return the results for the ascending par of the orbit
+            (Default value = True).
+
+        Returns
+        -------
+        float or ndarray
+            The bistatic angle between the two instruments.
+        """
+        cmp_nrth = self.swth_r.inc2northing(inc_m, ascending=ascending)
+        ref_nrth = self.swth_t.inc2northing(inc_m, ascending=ascending)
+        return (cmp_nrth - ref_nrth)
+
+    def inc2slave_inc(self, inc, ascending=True):
+        """
 
         Parameters
         ----------
@@ -201,9 +379,7 @@ class BistaticRadarGeometry(object):
         -------
 
         """
-        cmp_nrth = self.swth_r.inc2northing(np.radians(inc_m), ascending=ascending)
-        ref_nrth = self.swth_t.inc2northing(np.radians(inc_m), ascending=ascending)
-        return np.degrees(cmp_nrth - ref_nrth)
+        return self.swth_r.inc2slave_inc(inc, ascending=ascending)
 
     def inc2dot_r_b(self, inc, ascending=True):
         """
@@ -220,9 +396,9 @@ class BistaticRadarGeometry(object):
 
         """
         if ascending:
-            return self.__asc_incm2dot_r_b(inc)
+            return self._asc_incm2dot_r_b(inc)
         else:
-            return self.__dsc_incm2dot_r_b(inc)
+            return self._dsc_incm2dot_r_b(inc)
 
     def inc2ddot_r_b(self, inc, ascending=True):
         """
@@ -239,9 +415,9 @@ class BistaticRadarGeometry(object):
 
         """
         if ascending:
-            return self.__asc_incm2ddot_r_b(inc)
+            return self._asc_incm2ddot_r_b(inc)
         else:
-            return self.__dsc_incm2ddot_r_b(inc)
+            return self._dsc_incm2ddot_r_b(inc)
 
     def inc2sgrad_r_b(self, inc, ascending=True):
         """
@@ -258,12 +434,12 @@ class BistaticRadarGeometry(object):
 
         """
         if ascending:
-            grad_x = self.__asc_incm2sgrad_r_b_x(inc)
-            grad_y = self.__asc_incm2sgrad_r_b_y(inc)
+            grad_x = self._asc_incm2sgrad_r_b_x(inc)
+            grad_y = self._asc_incm2sgrad_r_b_y(inc)
             return np.stack([grad_x, grad_y], axis=-1)
         else:
-            grad_x = self.__dsc_incm2sgrad_r_b_x(inc)
-            grad_y = self.__dsc_incm2sgrad_r_b_y(inc)
+            grad_x = self._dsc_incm2sgrad_r_b_x(inc)
+            grad_y = self._dsc_incm2sgrad_r_b_y(inc)
             return np.stack([grad_x, grad_y], axis=-1)
 
     def inc2sgrad_dot_r_b(self, inc, ascending=True):
@@ -281,12 +457,12 @@ class BistaticRadarGeometry(object):
 
         """
         if ascending:
-            grad_x = self.__asc_incm2sgrad_dr_b_x(inc)
-            grad_y = self.__asc_incm2sgrad_dr_b_y(inc)
+            grad_x = self._asc_incm2sgrad_dr_b_x(inc)
+            grad_y = self._asc_incm2sgrad_dr_b_y(inc)
             return np.stack([grad_x, grad_y], axis=-1)
         else:
-            grad_x = self.__dsc_incm2sgrad_dr_b_x(inc)
-            grad_y = self.__dsc_incm2sgrad_dr_b_y(inc)
+            grad_x = self._dsc_incm2sgrad_dr_b_x(inc)
+            grad_y = self._dsc_incm2sgrad_dr_b_y(inc)
             return np.stack([grad_x, grad_y], axis=-1)
 
     def train_off_track_displacement(self, inc, dotr_s=1, ascending=True):
@@ -319,6 +495,129 @@ class BistaticRadarGeometry(object):
         dx = (dd_r_b * dta + dotr_s) / self.inc2sgrad_dot_r_b(inc, ascending=ascending)[:, 0]
         return dta, dx, (c1, d_r_b, dd_r_b, dta2)
 
+    def k_ground(self, df, dta, f0=None, ascending=True):
+        if f0 is None:
+            f0 = self.conf.sar.f0
+        k0 = 2 * np.pi * f0 / 3e8
+        dk = df * 2 * np.pi / 3e8
+        if ascending:
+            orbind = self.__asc_latind
+        else:
+            orbind = self.__dsc_latind
+        v_t = self.v_t[orbind]
+        v_r = self.v_r[orbind]
+        r_i = self.r_v_t[orbind]
+        r_s = self.r_v_r[orbind]
+        dr_i = (np.sum(r_i * v_t, axis=-1)[..., np.newaxis] * r_i - v_t) / bsgeo.r_n_t[orbind, ...,np.newaxis]
+        dr_s = (np.sum(r_s * v_r, axis=-1)[..., np.newaxis] * r_s - v_r) / bsgeo.r_n_r[orbind, ...,np.newaxis]
+        kv = (k0 + dk) * (r_i + r_s) + k0 * (dr_i + dr_s) * dta
+        return kv
+
+    def inc2specsup(self, inc, mode='IWS', ascending=True, f0=None):
+        """Short summary.
+
+        Parameters
+        ----------
+        inc : float
+            incidence angle of incident wave (radians).
+        mode : string
+            'IWS' (default).
+        ascending : bool
+            Self-explainatory.
+        f0 : float
+            carrier frequency to superseed value read from config file.
+
+        Returns
+        -------
+        dictionary
+            Corners of spectral support region and other goodies.
+
+        """
+        if ascending:
+            orbind = self.__asc_latind
+        else:
+            orbind = self.__dsc_latind
+        if f0 is None:
+            f0 = self.conf.sar.f0
+        inc_m = self.swth_t.master_inc[orbind, :]
+        inc_ind = np.argmin(np.abs(inc-inc_m))
+        inc_near = np.radians(self.conf.IWS.inc_near)
+        inc_far = np.radians(self.conf.IWS.inc_far)
+        swath = np.where(np.logical_and(inc > inc_near, inc < inc_far))[0]
+        sw = 0
+        if swath.size > 0:
+            sw = swath[0]
+        proc_bw = self.conf.IWS.proc_bw[sw]
+        pulse_bw = self.conf.IWS.pulse_bw[sw]
+        dta =proc_bw/(self.inc2ddot_r_b((inc))/(3e8/f0))
+        v11 = self.k_ground(-pulse_bw/2, -dta/2, f0=f0, ascending=ascending)[inc_ind]
+        v21 = self.k_ground(pulse_bw/2, -dta/2, f0=f0, ascending=ascending)[inc_ind]
+        v12 = self.k_ground(-pulse_bw/2, dta/2, f0=f0, ascending=ascending)[inc_ind]
+        v22 = self.k_ground(pulse_bw/2, dta/2, f0=f0, ascending=ascending)[inc_ind]
+        kv0 = self.k_ground(0, 0, f0=f0, ascending=ascending)[inc_ind]
+        bs0 = self.k_ground(-1.5* pulse_bw/2, 0, f0=f0, ascending=ascending)[inc_ind]
+        bs1 = self.k_ground(1.5*pulse_bw/2, 0, f0=f0, ascending=ascending)[inc_ind]
+        return {'inc': inc, 'dbw': proc_bw, 'pbw': pulse_bw,
+                'specsup': (v11, v21, v12, v22), 'center': kv0,  'bisect': (bs0, bs1) }
+
+    def spectral_mask(self, inc, daz, mode='IWS', ascending=True, f0=None, drg=None,
+                      baseband=False, Nx=128, Ny=128):
+        """Short summary.
+
+        Parameters
+        ----------
+        inc : float
+            incidence angle of incident wave (radians).
+        daz : float
+            Azimuth sampling of focused imate, in m.
+        mode : string
+            'IWS' (default).
+        ascending : bool
+            Self-explainatory.
+        f0 : float
+            carrier frequency to superseed value read from config file.
+        drg : float
+            Range sampling of focused imate, in m. If not given an oversampling of
+            1.1 is assumed.
+        baseband : bool
+            If True, spectrum is centered at zero.
+        Nx : int
+            number of kx samples.
+        Ny : int
+            number of ky samples.
+
+        Returns
+        -------
+        dictionary
+            Spectral support mask and kx and ky vectors.
+
+        """
+        #from matplotlib.collections import PatchCollection
+        from matplotlib.path import Path
+        support = self.inc2specsup(inc, mode=mode, ascending=ascending, f0=f0)
+        verts = np.zeros((4 , 2))
+        verts[0,:] = support['specsup'][0][0:2]
+        verts[1,:] = support['specsup'][1][0:2]
+        verts[2,:] = support['specsup'][3][0:2]
+        verts[3,:] = support['specsup'][2][0:2]
+
+        if drg is None:
+            drg = 3e8/2/support['pbw']/1.1/np.sin(support['inc'])
+        if baseband:
+            kx = 2*np.pi * np.fft.fftshift(np.fft.fftfreq(256, drg))
+            ky = 2*np.pi * np.fft.fftshift(np.fft.fftfreq(256, daz))
+            verts[:, 0] = verts[:, 0] - support['center'][0]
+            verts[:, 1] = verts[:, 1] - support['center'][1]
+        else:
+            kx = 2*np.pi * np.fft.fftshift(np.fft.fftfreq(Nx, drg)) + support['center'][0]
+            ky = 2*np.pi * np.fft.fftshift(np.fft.fftfreq(Ny, daz)) + support['center'][1]
+        kkx, kky = np.meshgrid(kx,ky)
+        poly_path=Path(verts)
+        mask = 1.0* poly_path.contains_points(np.stack((kkx.flatten(),kky.flatten()), axis=-1)).reshape(kkx.shape)
+        for amb in [-2,-1,1,2]:
+            mask_a = poly_path.contains_points(np.stack((kkx.flatten(),kky.flatten() + amb * 2*np.pi/daz), axis=-1)).reshape(kkx.shape)
+            mask = mask + 1.0 * mask_a
+        return {"kx": kx, "ky": ky, "mask": mask}
 
 # %%
 if __name__ == '__main__':
@@ -326,7 +625,7 @@ if __name__ == '__main__':
     from matplotlib import pyplot as plt
     stereoid_dir = os.path.expanduser("~/Documents/CODE/STEREOID")
     # drama_dir = os.path.expanduser("~/Code/drama")
-    run_id = "2019_1"
+    run_id = "2021_1"
     par_dir = os.path.join(stereoid_dir, "PAR")
     par_file = os.path.join(par_dir, ("Hrmny_%s.cfg" % run_id))
     bsgeo = BistaticRadarGeometry(par_file=par_file, companion_delay= 350e3/7.4e3)
@@ -351,6 +650,13 @@ if __name__ == '__main__':
     plt.plot(inc, -np.degrees(np.arctan(sgrad_dr_b[:,1]/sgrad_dr_b[:,0])))
     #plt.plot(inc, sgrad_r_b[:,1]/sgrad_r_b[:,0])
     #plt.plot(inc, sgrad_dr_b[:,1]/sgrad_dr_b[:,0])
+    plt.figure()
+    plt.plot(inc, bsgeo.inc2r_t(np.radians(inc))/1e3, label="$R_{t, asc}$")
+    plt.plot(inc, bsgeo.inc2r_r(np.radians(inc))/1e3, label="$R_{r, asc}$")
+    plt.plot(inc, bsgeo.inc2r_t(np.radians(inc), ascending=False)/1e3 + 1, label="$R_{t, dsc}$")
+    plt.plot(inc, bsgeo.inc2r_r(np.radians(inc), ascending=False)/1e3, label="$R_{r, dsc}$")
+    plt.grid(True)
+    plt.legend()
 #%%
     # train off track shift
     plt.figure()
@@ -369,3 +675,10 @@ if __name__ == '__main__':
     plt.plot(inc, 90+np.degrees(np.arctan(dta * 7e3/dx)), linewidth=2) #, label=r"$\Delta y$")
     plt.plot(inc, np.degrees(np.arctan(sgrad_r_b[:,1]/sgrad_r_b[:,0])))
     # plt.plot(inc, dta2 * 7e3, linewidth=2)
+#%%
+    specmask = bsgeo.spectral_mask(np.radians(30), 10, drg=2.5, baseband=False, ascending=False)
+    plt.figure()
+    plt.imshow(specmask["mask"], origin='lower')
+    plt.figure()
+    plt.imshow(np.fft.fftshift(np.real(np.fft.ifft2(np.fft.fft2(specmask["mask"])**2))), origin='lower')
+    plt.colorbar()
