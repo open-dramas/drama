@@ -25,6 +25,8 @@ class BistaticRadarGeometry(object):
     """
     def __init__(self, par_file, companion_delay=None):
         self.swth_t = SingleSwath(par_file=par_file)
+        # copy conf one level-up
+        self.conf = self.swth_t.conf
         if companion_delay is None:
             self.swth_r = self.swth_t
         else:
@@ -493,6 +495,129 @@ class BistaticRadarGeometry(object):
         dx = (dd_r_b * dta + dotr_s) / self.inc2sgrad_dot_r_b(inc, ascending=ascending)[:, 0]
         return dta, dx, (c1, d_r_b, dd_r_b, dta2)
 
+    def k_ground(self, df, dta, f0=None, ascending=True):
+        if f0 is None:
+            f0 = self.conf.sar.f0
+        k0 = 2 * np.pi * f0 / 3e8
+        dk = df * 2 * np.pi / 3e8
+        if ascending:
+            orbind = self.__asc_latind
+        else:
+            orbind = self.__dsc_latind
+        v_t = self.v_t[orbind]
+        v_r = self.v_r[orbind]
+        r_i = self.r_v_t[orbind]
+        r_s = self.r_v_r[orbind]
+        dr_i = (np.sum(r_i * v_t, axis=-1)[..., np.newaxis] * r_i - v_t) / bsgeo.r_n_t[orbind, ...,np.newaxis]
+        dr_s = (np.sum(r_s * v_r, axis=-1)[..., np.newaxis] * r_s - v_r) / bsgeo.r_n_r[orbind, ...,np.newaxis]
+        kv = (k0 + dk) * (r_i + r_s) + k0 * (dr_i + dr_s) * dta
+        return kv
+
+    def inc2specsup(self, inc, mode='IWS', ascending=True, f0=None):
+        """Short summary.
+
+        Parameters
+        ----------
+        inc : float
+            incidence angle of incident wave (radians).
+        mode : string
+            'IWS' (default).
+        ascending : bool
+            Self-explainatory.
+        f0 : float
+            carrier frequency to superseed value read from config file.
+
+        Returns
+        -------
+        dictionary
+            Corners of spectral support region and other goodies.
+
+        """
+        if ascending:
+            orbind = self.__asc_latind
+        else:
+            orbind = self.__dsc_latind
+        if f0 is None:
+            f0 = self.conf.sar.f0
+        inc_m = self.swth_t.master_inc[orbind, :]
+        inc_ind = np.argmin(np.abs(inc-inc_m))
+        inc_near = np.radians(self.conf.IWS.inc_near)
+        inc_far = np.radians(self.conf.IWS.inc_far)
+        swath = np.where(np.logical_and(inc > inc_near, inc < inc_far))[0]
+        sw = 0
+        if swath.size > 0:
+            sw = swath[0]
+        proc_bw = self.conf.IWS.proc_bw[sw]
+        pulse_bw = self.conf.IWS.pulse_bw[sw]
+        dta =proc_bw/(self.inc2ddot_r_b((inc))/(3e8/f0))
+        v11 = self.k_ground(-pulse_bw/2, -dta/2, f0=f0, ascending=ascending)[inc_ind]
+        v21 = self.k_ground(pulse_bw/2, -dta/2, f0=f0, ascending=ascending)[inc_ind]
+        v12 = self.k_ground(-pulse_bw/2, dta/2, f0=f0, ascending=ascending)[inc_ind]
+        v22 = self.k_ground(pulse_bw/2, dta/2, f0=f0, ascending=ascending)[inc_ind]
+        kv0 = self.k_ground(0, 0, f0=f0, ascending=ascending)[inc_ind]
+        bs0 = self.k_ground(-1.5* pulse_bw/2, 0, f0=f0, ascending=ascending)[inc_ind]
+        bs1 = self.k_ground(1.5*pulse_bw/2, 0, f0=f0, ascending=ascending)[inc_ind]
+        return {'inc': inc, 'dbw': proc_bw, 'pbw': pulse_bw,
+                'specsup': (v11, v21, v12, v22), 'center': kv0,  'bisect': (bs0, bs1) }
+
+    def spectral_mask(self, inc, daz, mode='IWS', ascending=True, f0=None, drg=None,
+                      baseband=False, Nx=128, Ny=128):
+        """Short summary.
+
+        Parameters
+        ----------
+        inc : float
+            incidence angle of incident wave (radians).
+        daz : float
+            Azimuth sampling of focused imate, in m.
+        mode : string
+            'IWS' (default).
+        ascending : bool
+            Self-explainatory.
+        f0 : float
+            carrier frequency to superseed value read from config file.
+        drg : float
+            Range sampling of focused imate, in m. If not given an oversampling of
+            1.1 is assumed.
+        baseband : bool
+            If True, spectrum is centered at zero.
+        Nx : int
+            number of kx samples.
+        Ny : int
+            number of ky samples.
+
+        Returns
+        -------
+        dictionary
+            Spectral support mask and kx and ky vectors.
+
+        """
+        #from matplotlib.collections import PatchCollection
+        from matplotlib.path import Path
+        support = self.inc2specsup(inc, mode=mode, ascending=ascending, f0=f0)
+        verts = np.zeros((4 , 2))
+        verts[0,:] = support['specsup'][0][0:2]
+        verts[1,:] = support['specsup'][1][0:2]
+        verts[2,:] = support['specsup'][3][0:2]
+        verts[3,:] = support['specsup'][2][0:2]
+
+        if drg is None:
+            drg = 3e8/2/support['pbw']/1.1/np.sin(support['inc'])
+        if baseband:
+            kx = 2*np.pi * np.fft.fftshift(np.fft.fftfreq(256, drg))
+            ky = 2*np.pi * np.fft.fftshift(np.fft.fftfreq(256, daz))
+            verts[:, 0] = verts[:, 0] - support['center'][0]
+            verts[:, 1] = verts[:, 1] - support['center'][1]
+        else:
+            kx = 2*np.pi * np.fft.fftshift(np.fft.fftfreq(Nx, drg)) + support['center'][0]
+            ky = 2*np.pi * np.fft.fftshift(np.fft.fftfreq(Ny, daz)) + support['center'][1]
+        kkx, kky = np.meshgrid(kx,ky)
+        poly_path=Path(verts)
+        mask = 1.0* poly_path.contains_points(np.stack((kkx.flatten(),kky.flatten()), axis=-1)).reshape(kkx.shape)
+        for amb in [-2,-1,1,2]:
+            mask_a = poly_path.contains_points(np.stack((kkx.flatten(),kky.flatten() + amb * 2*np.pi/daz), axis=-1)).reshape(kkx.shape)
+            mask = mask + 1.0 * mask_a
+        return {"kx": kx, "ky": ky, "mask": mask}
 
 # %%
 if __name__ == '__main__':
@@ -550,3 +675,10 @@ if __name__ == '__main__':
     plt.plot(inc, 90+np.degrees(np.arctan(dta * 7e3/dx)), linewidth=2) #, label=r"$\Delta y$")
     plt.plot(inc, np.degrees(np.arctan(sgrad_r_b[:,1]/sgrad_r_b[:,0])))
     # plt.plot(inc, dta2 * 7e3, linewidth=2)
+#%%
+    specmask = bsgeo.spectral_mask(np.radians(30), 10, drg=2.5, baseband=False, ascending=False)
+    plt.figure()
+    plt.imshow(specmask["mask"], origin='lower')
+    plt.figure()
+    plt.imshow(np.fft.fftshift(np.real(np.fft.ifft2(np.fft.fft2(specmask["mask"])**2))), origin='lower')
+    plt.colorbar()
