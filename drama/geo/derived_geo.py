@@ -67,6 +67,11 @@ class BistaticRadarGeometry(object):
         self.v_r[..., 0] = np.sum(self.swth_r.v_ecef.reshape(ashp) * self.swth_t.local_x, axis=-1)
         self.v_r[..., 1] = np.sum(self.swth_r.v_ecef.reshape(ashp) * self.swth_t.local_y, axis=-1)
         self.v_r[..., 2] = np.sum(self.swth_r.v_ecef.reshape(ashp) * self.swth_t.local_z, axis=-1)
+        # Now an additional line of sight for an antenna separated by a certain Baseline
+        r_r2 = self.r_r + self.antaxes_local[...,1]  # this adds baseline along antenna axis_
+        r_r2_n = np.linalg.norm(r_r2, axis=2)
+        self.r_v_r2 = r_r2 / r_r2_n[:,:, np.newaxis]
+
         # Magnitude (norm) of r_t and r_r
         self.r_n_t = np.linalg.norm(self.r_t, axis=2)
         self.r_n_r = np.linalg.norm(self.r_r, axis=2)
@@ -508,10 +513,167 @@ class BistaticRadarGeometry(object):
         v_r = self.v_r[orbind]
         r_i = self.r_v_t[orbind]
         r_s = self.r_v_r[orbind]
-        dr_i = (np.sum(r_i * v_t, axis=-1)[..., np.newaxis] * r_i - v_t) / bsgeo.r_n_t[orbind, ...,np.newaxis]
-        dr_s = (np.sum(r_s * v_r, axis=-1)[..., np.newaxis] * r_s - v_r) / bsgeo.r_n_r[orbind, ...,np.newaxis]
+        dr_i = (np.sum(r_i * v_t, axis=-1)[..., np.newaxis] * r_i - v_t) / self.r_n_t[orbind, ...,np.newaxis]
+        dr_s = (np.sum(r_s * v_r, axis=-1)[..., np.newaxis] * r_s - v_r) / self.r_n_r[orbind, ...,np.newaxis]
         kv = (k0 + dk) * (r_i + r_s) + k0 * (dr_i + dr_s) * dta
         return kv
+
+    def dk_ground_dt(self, f0=None, ascending=True):
+        """Derivative of bistatic wavenumber vector at the ground w.r.t. azimuth time
+
+        Parameters
+        ----------
+        f0 : float
+            Carrier frequency, defaults to value in conf file passed to initialize function.
+        ascending : bool
+            True for ascending.
+
+        Returns
+        -------
+        type
+            Description of returned object.
+
+        """
+        if f0 is None:
+            f0 = self.conf.sar.f0
+        k0 = 2 * np.pi * f0 / 3e8
+        if ascending:
+            orbind = self.__asc_latind
+        else:
+            orbind = self.__dsc_latind
+        v_t = self.v_t[orbind]
+        v_r = self.v_r[orbind]
+        r_i = self.r_v_t[orbind]
+        r_s = self.r_v_r[orbind]
+        dr_i = (np.sum(r_i * v_t, axis=-1)[..., np.newaxis] * r_i - v_t) / self.r_n_t[orbind, ...,np.newaxis]
+        dr_s = (np.sum(r_s * v_r, axis=-1)[..., np.newaxis] * r_s - v_r) / self.r_n_r[orbind, ...,np.newaxis]
+        dkvdt = k0 * (dr_i + dr_s)
+        return dkvdt
+
+    def dk_ground_df(self, f0=None, ascending=True):
+        """Derivative of bistatic wavenumber vector at the ground w.r.t. frequency
+
+        Parameters
+        ----------
+        f0 : float
+            Carrier frequency, defaults to value in conf file passed to initialize function.
+        ascending : bool
+            True for ascending.
+
+        Returns
+        -------
+        type
+            Description of returned object.
+
+        """
+        if f0 is None:
+            f0 = self.conf.sar.f0
+        k0 = 2 * np.pi * f0 / 3e8
+        if ascending:
+            orbind = self.__asc_latind
+        else:
+            orbind = self.__dsc_latind
+        r_i = self.r_v_t[orbind]
+        r_s = self.r_v_r[orbind]
+        dkvdf = (r_i + r_s)
+        return dkvdf
+
+    def dk_ground_dbati(self, f0=None, ascending=True):
+        """Derivative of bistatic wavenumber vector at the ground w.r.t.
+        baseline (or along-track position on receive antenna)
+
+        Parameters
+        ----------
+        f0 : float
+            Carrier frequency, defaults to value in conf file passed to initialize function.
+        ascending : bool
+            True for ascending.
+
+        Returns
+        -------
+        type
+            Description of returned object.
+
+        """
+        if f0 is None:
+            f0 = self.conf.sar.f0
+        k0 = 2 * np.pi * f0 / 3e8
+        if ascending:
+            orbind = self.__asc_latind
+        else:
+            orbind = self.__dsc_latind
+        #v_t = self.v_t[orbind]
+        #v_r = self.v_r[orbind]
+        #r_i = self.r_v_t[orbind]
+        r_s = self.r_v_r[orbind]
+        r_s2 = self.r_v_r2[orbind]
+        #dr_i = (np.sum(r_i * v_t, axis=-1)[..., np.newaxis] * r_i - v_t) / self.r_n_t[orbind, ...,np.newaxis]
+        #dr_s = (np.sum(r_s * v_r, axis=-1)[..., np.newaxis] * r_s - v_r) / self.r_n_r[orbind, ...,np.newaxis]
+        #dr_s2 = (np.sum(r_s2 * v_r, axis=-1)[..., np.newaxis] * r_s - v_r) / self.r_n_r[orbind, ...,np.newaxis]
+        dkvdbati = k0 * (r_s2 - r_s)
+        return dkvdbati
+
+    def bati2insarpar(self, inc, f0=None, ascending=True):
+        """Computes short-baseline InSAR paramters for a 1 m baseline
+        along antenna axis.
+
+        Parameters
+        ----------
+        inc: float, np.ndarray
+            angle of incidence of incident wave, in radians
+        f0 : float
+            Carrier frequency, defaults to value in conf file passed to initialize function.
+        ascending : bool
+            True for ascending.
+
+        Returns
+        -------
+        dict
+            A dictionary with:
+            'dfdb': The frequency (spectral) shift, in Hz, per 1 m baseline
+            'dtdb': The ati lag per 1 m baseline
+            'dkzdb': The delta kz (i.e. 2\pi/h_amb) per 1 m baseline
+            'dkzdb_rar': The delta kz for the real-aperture interferometer,
+            i.e. without coregistration, which only applies if also no SAR
+            processing is done.
+
+        """
+        if ascending:
+            orbind = self.__asc_latind
+        else:
+            orbind = self.__dsc_latind
+        dkdt = self.dk_ground_dt(f0=f0, ascending=ascending)
+        dkdf = self.dk_ground_df(f0=f0, ascending=ascending)
+        dkdbati = self.dk_ground_dbati(f0=f0, ascending=ascending)
+        A = np.zeros((dkdt.shape[0],2,2))
+        A[:, :, 0] = dkdf[:,0:2]
+        A[:, :, 1] = dkdt[:,0:2]
+        invA = np.linalg.inv(A)
+        b = - dkdbati[:, 0:2]
+        df_dt = np.einsum("...ij,...j->...i", invA, b)
+        # dkz of second antenna after alignment
+        dkz = dkdbati[:,2] + dkdt[:, 2] * df_dt[:,1] + dkdf[:, 2] * df_dt[:,0]
+        inc_m = self.swth_t.master_inc[orbind, :]
+        inc2dfdb = interpolate.interp1d(inc_m, df_dt[:,0],
+                                        "quadratic",
+                                        bounds_error=False,
+                                        fill_value=np.NaN)
+        inc2dtdb = interpolate.interp1d(inc_m, df_dt[:,1],
+                                        "quadratic",
+                                        bounds_error=False,
+                                        fill_value=np.NaN)
+        inc2dkzdb = interpolate.interp1d(inc_m, dkz,
+                                         "quadratic",
+                                         bounds_error=False,
+                                         fill_value=np.NaN)
+        inc2dkz0db = interpolate.interp1d(inc_m, dkdbati[:,2],
+                                         "quadratic",
+                                         bounds_error=False,
+                                         fill_value=np.NaN)
+        return {"dfdb": inc2dfdb(inc),
+                "dtdb": inc2dtdb(inc),
+                "dkzdb":inc2dkzdb(inc),
+                "dkzdb_rar":inc2dkz0db(inc)}
 
     def inc2specsup(self, inc, mode='IWS', ascending=True, f0=None):
         """Short summary.
@@ -682,3 +844,28 @@ if __name__ == '__main__':
     plt.figure()
     plt.imshow(np.fft.fftshift(np.real(np.fft.ifft2(np.fft.fft2(specmask["mask"])**2))), origin='lower')
     plt.colorbar()
+#%%
+    print(bsgeo.antaxes_sat[1000])
+    # print(bsgeo.antaxes_sat[3000])
+    print(bsgeo.antaxes_local[1500,200])
+    plt.figure()
+    plt.plot(bsgeo.antaxes_sat[:,0,1],label='x')
+    plt.plot(bsgeo.antaxes_sat[:,1,1],label='y')
+    plt.plot(bsgeo.antaxes_sat[:,2,1],label='z')
+    plt.legend()
+    plt.figure()
+    plt.plot(bsgeo.antaxes_local[3000,:,0,1],label='x')
+    plt.plot(bsgeo.antaxes_local[3000,:,1,1],label='y')
+    plt.plot(bsgeo.antaxes_local[3000,:,2,1],label='z')
+    plt.legend()
+    bsgeo.r_r.shape
+#%%
+    inc = np.linspace(30,45)
+    atipar = bsgeo.bati2insarpar(np.radians(inc))
+    plt.figure()
+    plt.plot(inc,atipar["dtdb"]*9)
+    plt.figure()
+    plt.plot(inc,atipar["dfdb"]*9)
+    plt.figure()
+    plt.plot(inc, 2*np.pi/atipar["dkzdb"]/9)
+    plt.plot(inc, 2*np.pi/atipar["dkzdb_rar"]/9,"--")
