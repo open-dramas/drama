@@ -6,22 +6,19 @@ from drama.geo.swath_geo import SingleSwath
 
 
 class BistaticRadarGeometry(object):
-    """This class calculates useful geometric relations.
+    """
+    This class calculates useful geometric relations.
 
     Parameters
     ----------
-    orbit_height :
+    orbit_height : float
         orbit height above surface
-    r_planet :
+    r_planet : float
         radious of planet, default's to Earth's
-    gm_planet :
+    gm_planet : float
         mass of planet, default's to Earths
-    degrees :
+    degrees : bool
         if set, everything is in degrees, defaults to False.
-
-    Returns
-    -------
-
     """
     def __init__(self, par_file, companion_delay=None):
         self.swth_t = SingleSwath(par_file=par_file)
@@ -110,16 +107,6 @@ class BistaticRadarGeometry(object):
         self.set_lat(lat)
 
     def set_lat(self, lat):
-        """
-
-        Parameters
-        ----------
-        lat :
-
-        Returns
-        -------
-
-        """
         self._lat = lat
         mid_range = int(self.swth_t.lats.shape[1] / 2)
         lats = self.swth_t.lats
@@ -471,21 +458,30 @@ class BistaticRadarGeometry(object):
             return np.stack([grad_x, grad_y], axis=-1)
 
     def train_off_track_displacement(self, inc, dotr_s=1, ascending=True):
-        """ Calculates displacement of target in SAR image due to a motion induced
-        derivative of the bistatic range
+        """
+        Calculates displacement of target in SAR image due to a motion induced
+        derivative of the bistatic range.
 
         Parameters
         ----------
-        inc :
-            incident angle, in radians
-        dotr_s:
-            time derivative of bistatic range due to target motion
-        ascending :
-             (Default value = True)
+        inc : float | np.ndarray
+            Incident angle, in radians.
+        dotr_s: float
+            Time derivative of bistatic range due to target motion.
+        ascending : bool
+             If true, ascending orbit, else descending (Default value = True).
 
         Returns
         -------
-
+        tuple
+            Tuple containing the temporal offset, the offset in the azimuth
+            (cross-track) direction, and a tuple containing parameters related
+            to the derivatives. The latter contains three variables: the ratio
+            of the first derivative of the bistatic range wrt to the azimuth
+            distance to the second derivative, the derivate of the bistatic
+            range wrt to time, the 2nd derivate of the bistatic range wrt to and
+            an alternative expression for the temporal offset.
+            time
         """
         # azimuth (time) shift
         c1 = self.inc2sgrad_r_b(inc, ascending=ascending)[:, 0] / self.inc2sgrad_dot_r_b(inc, ascending=ascending)[:, 0]
@@ -519,7 +515,8 @@ class BistaticRadarGeometry(object):
         return kv
 
     def dk_ground_dt(self, f0=None, ascending=True):
-        """Derivative of bistatic wavenumber vector at the ground w.r.t. azimuth time
+        """
+        Derivative of bistatic wavenumber vector at the ground w.r.t. azimuth time.
 
         Parameters
         ----------
@@ -530,9 +527,8 @@ class BistaticRadarGeometry(object):
 
         Returns
         -------
-        type
-            Description of returned object.
-
+        np.ndarray
+            The derivative w.r.t azimuth time.
         """
         if f0 is None:
             f0 = self.conf.sar.f0
@@ -551,7 +547,8 @@ class BistaticRadarGeometry(object):
         return dkvdt
 
     def dk_ground_df(self, f0=None, ascending=True):
-        """Derivative of bistatic wavenumber vector at the ground w.r.t. frequency
+        """
+        Derivative of bistatic wavenumber vector at the ground w.r.t. frequency.
 
         Parameters
         ----------
@@ -562,9 +559,8 @@ class BistaticRadarGeometry(object):
 
         Returns
         -------
-        type
-            Description of returned object.
-
+        np.ndarray
+            The derivative w.r.t frequency.
         """
         if f0 is None:
             f0 = self.conf.sar.f0
@@ -579,8 +575,9 @@ class BistaticRadarGeometry(object):
         return dkvdf
 
     def dk_ground_dbati(self, f0=None, ascending=True):
-        """Derivative of bistatic wavenumber vector at the ground w.r.t.
-        baseline (or along-track position on receive antenna)
+        """
+        Derivative of bistatic wavenumber vector at the ground w.r.t. baseline
+        (or along-track position on receive antenna).
 
         Parameters
         ----------
@@ -591,9 +588,8 @@ class BistaticRadarGeometry(object):
 
         Returns
         -------
-        type
-            Description of returned object.
-
+        np.ndarray
+            The derivative w.r.t the baseline.
         """
         if f0 is None:
             f0 = self.conf.sar.f0
@@ -614,8 +610,9 @@ class BistaticRadarGeometry(object):
         return dkvdbati
 
     def bati2insarpar(self, inc, f0=None, ascending=True):
-        """Computes short-baseline InSAR paramters for a 1 m baseline
-        along antenna axis.
+        """
+        Computes short-baseline InSAR paramters for a 1 m baseline along antenna
+        axis.
 
         Parameters
         ----------
@@ -636,7 +633,6 @@ class BistaticRadarGeometry(object):
             'dkzdb_rar': The delta kz for the real-aperture interferometer,
             i.e. without coregistration, which only applies if also no SAR
             processing is done.
-
         """
         if ascending:
             orbind = self.__asc_latind
@@ -676,7 +672,7 @@ class BistaticRadarGeometry(object):
                 "dkzdb_rar":inc2dkz0db(inc)}
 
     def inc2specsup(self, inc, mode='IWS', ascending=True, f0=None):
-        """Short summary.
+        """Calculate the spectral support from the incidence angle.
 
         Parameters
         ----------
@@ -685,7 +681,7 @@ class BistaticRadarGeometry(object):
         mode : string
             'IWS' (default).
         ascending : bool
-            Self-explainatory.
+            True for ascending orbit, False for descending.
         f0 : float
             carrier frequency to superseed value read from config file.
 
@@ -693,7 +689,6 @@ class BistaticRadarGeometry(object):
         -------
         dictionary
             Corners of spectral support region and other goodies.
-
         """
         if ascending:
             orbind = self.__asc_latind
@@ -724,7 +719,9 @@ class BistaticRadarGeometry(object):
 
     def spectral_mask(self, inc, daz, mode='IWS', ascending=True, f0=None, drg=None,
                       baseband=False, Nx=128, Ny=128):
-        """Short summary.
+        """
+        Find the positions of the spectral support region for a set of incidence
+        angles and return the corresponding mask.
 
         Parameters
         ----------
@@ -752,9 +749,7 @@ class BistaticRadarGeometry(object):
         -------
         dictionary
             Spectral support mask and kx and ky vectors.
-
         """
-        #from matplotlib.collections import PatchCollection
         from matplotlib.path import Path
         support = self.inc2specsup(inc, mode=mode, ascending=ascending, f0=f0)
         verts = np.zeros((4 , 2))
@@ -775,7 +770,7 @@ class BistaticRadarGeometry(object):
             ky = 2*np.pi * np.fft.fftshift(np.fft.fftfreq(Ny, daz)) + support['center'][1]
         kkx, kky = np.meshgrid(kx,ky)
         poly_path=Path(verts)
-        mask = 1.0* poly_path.contains_points(np.stack((kkx.flatten(),kky.flatten()), axis=-1)).reshape(kkx.shape)
+        mask = 1.0 * poly_path.contains_points(np.stack((kkx.flatten(),kky.flatten()), axis=-1)).reshape(kkx.shape)
         for amb in [-2,-1,1,2]:
             mask_a = poly_path.contains_points(np.stack((kkx.flatten(),kky.flatten() + amb * 2*np.pi/daz), axis=-1)).reshape(kkx.shape)
             mask = mask + 1.0 * mask_a
