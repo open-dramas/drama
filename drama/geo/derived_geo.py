@@ -1,5 +1,6 @@
 import numpy as np
 import scipy.interpolate as interpolate
+import scipy.constants
 
 from drama.geo import geometry as geom
 from drama.geo.swath_geo import SingleSwath
@@ -499,8 +500,8 @@ class BistaticRadarGeometry(object):
     def k_ground(self, df, dta, f0=None, ascending=True):
         if f0 is None:
             f0 = self.conf.sar.f0
-        k0 = 2 * np.pi * f0 / 3e8
-        dk = df * 2 * np.pi / 3e8
+        k0 = 2 * np.pi * f0 / scipy.constants.c
+        dk = df * 2 * np.pi / scipy.constants.c
         if ascending:
             orbind = self.__asc_latind
         else:
@@ -532,7 +533,7 @@ class BistaticRadarGeometry(object):
         """
         if f0 is None:
             f0 = self.conf.sar.f0
-        k0 = 2 * np.pi * f0 / 3e8
+        k0 = 2 * np.pi * f0 / scipy.constants.c
         if ascending:
             orbind = self.__asc_latind
         else:
@@ -593,7 +594,7 @@ class BistaticRadarGeometry(object):
         """
         if f0 is None:
             f0 = self.conf.sar.f0
-        k0 = 2 * np.pi * f0 / 3e8
+        k0 = 2 * np.pi * f0 / scipy.constants.c
         if ascending:
             orbind = self.__asc_latind
         else:
@@ -706,7 +707,7 @@ class BistaticRadarGeometry(object):
             sw = swath[0]
         proc_bw = self.conf.IWS.proc_bw[sw]
         pulse_bw = self.conf.IWS.pulse_bw[sw]
-        dta =proc_bw/(self.inc2ddot_r_b((inc))/(3e8/f0))
+        dta =proc_bw/(self.inc2ddot_r_b((inc))/(scipy.constants.c/f0))
         v11 = self.k_ground(-pulse_bw/2, -dta/2, f0=f0, ascending=ascending)[inc_ind]
         v21 = self.k_ground(pulse_bw/2, -dta/2, f0=f0, ascending=ascending)[inc_ind]
         v12 = self.k_ground(-pulse_bw/2, dta/2, f0=f0, ascending=ascending)[inc_ind]
@@ -759,7 +760,7 @@ class BistaticRadarGeometry(object):
         verts[3,:] = support['specsup'][2][0:2]
 
         if drg is None:
-            drg = 3e8/2/support['pbw']/1.1/np.sin(support['inc'])
+            drg = scipy.constants.c/2/support['pbw']/1.1/np.sin(support['inc'])
         if baseband:
             kx = 2*np.pi * np.fft.fftshift(np.fft.fftfreq(256, drg))
             ky = 2*np.pi * np.fft.fftshift(np.fft.fftfreq(256, daz))
