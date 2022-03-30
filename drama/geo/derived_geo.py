@@ -547,14 +547,12 @@ class BistaticRadarGeometry(object):
         dkvdt = k0 * (dr_i + dr_s)
         return dkvdt
 
-    def dk_ground_df(self, f0=None, ascending=True):
+    def dk_ground_df(self, ascending=True):
         """
         Derivative of bistatic wavenumber vector at the ground w.r.t. frequency.
 
         Parameters
         ----------
-        f0 : float
-            Carrier frequency, defaults to value in conf file passed to initialize function.
         ascending : bool
             True for ascending.
 
@@ -563,16 +561,13 @@ class BistaticRadarGeometry(object):
         np.ndarray
             The derivative w.r.t frequency.
         """
-        if f0 is None:
-            f0 = self.conf.sar.f0
-        k0 = 2 * np.pi * f0 / 3e8
         if ascending:
             orbind = self.__asc_latind
         else:
             orbind = self.__dsc_latind
         r_i = self.r_v_t[orbind]
         r_s = self.r_v_r[orbind]
-        dkvdf = (r_i + r_s)
+        dkvdf = 2 * np.pi / scipy.constants.c * (r_i + r_s)
         return dkvdf
 
     def dk_ground_dbati(self, f0=None, ascending=True):
@@ -640,7 +635,7 @@ class BistaticRadarGeometry(object):
         else:
             orbind = self.__dsc_latind
         dkdt = self.dk_ground_dt(f0=f0, ascending=ascending)
-        dkdf = self.dk_ground_df(f0=f0, ascending=ascending)
+        dkdf = self.dk_ground_df(ascending=ascending)
         dkdbati = self.dk_ground_dbati(f0=f0, ascending=ascending)
         A = np.zeros((dkdt.shape[0],2,2))
         A[:, :, 0] = dkdf[:,0:2]
