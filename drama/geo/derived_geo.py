@@ -66,9 +66,10 @@ class BistaticRadarGeometry(object):
         self.v_r[..., 1] = np.sum(self.swth_r.v_ecef.reshape(ashp) * self.swth_t.local_y, axis=-1)
         self.v_r[..., 2] = np.sum(self.swth_r.v_ecef.reshape(ashp) * self.swth_t.local_z, axis=-1)
         # Now an additional line of sight for an antenna separated by a certain Baseline
-        r_r2 = self.r_r + self.antaxes_local[...,1]  # this adds baseline along antenna axis_
-        r_r2_n = np.linalg.norm(r_r2, axis=2)
-        self.r_v_r2 = r_r2 / r_r2_n[:,:, np.newaxis]
+        # this adds baseline along antenna axis, in the opposite direction (thus second antenna trails)
+        r_r2 = self.r_r + self.antaxes_local[...,1]
+        self.r_n_r2 = np.linalg.norm(r_r2, axis=2)
+        self.r_v_r2 = r_r2 / self.r_n_r2[:,:, np.newaxis]
 
         # Magnitude (norm) of r_t and r_r
         self.r_n_t = np.linalg.norm(self.r_t, axis=2)
@@ -662,12 +663,25 @@ class BistaticRadarGeometry(object):
                                          "quadratic",
                                          bounds_error=False,
                                          fill_value=np.NaN)
+        # Flat-earth phase
+        # Slant range difference before coregistration
+        dr = self.r_n_r2[orbind, :] - self.r_n_r[orbind, :]
+        inc2dr= interpolate.interp1d(inc_m, dr,
+                                         "quadratic",
+                                         bounds_error=False,
+                                         fill_value=np.NaN)
+        # Now we add range migration in dt
+        tau = inc2dtdb(inc)
+        dr_rar = inc2dr(inc)
+        dr_corr = dr_rar + self.inc2dot_r_b(inc, ascending=ascending) * tau
         return {"dfdb": inc2dfdb(inc),
-                "dtdb": inc2dtdb(inc),
+                "dtdb": tau,
                 "dkzdb":inc2dkzdb(inc),
-                "dkzdb_rar":inc2dkz0db(inc)}
+                "dkzdb_rar":inc2dkz0db(inc),
+                "ddrdb": dr_corr,
+                "ddrdb_rar": dr_rar}
 
-    def inc2specsup(self, inc, mode='IWS', ascending=True, f0=None):
+    def inc2specsup(self, inc, mode='IWS', ascending=True, f0=None, nlooks=1):
         """Calculate the spectral support from the incidence angle.
 
         Parameters
@@ -702,7 +716,7 @@ class BistaticRadarGeometry(object):
             sw = swath[0]
         proc_bw = self.conf.IWS.proc_bw[sw]
         pulse_bw = self.conf.IWS.pulse_bw[sw]
-        dta =proc_bw/(self.inc2ddot_r_b((inc))/(scipy.constants.c/f0))
+        dta =proc_bw/(self.inc2ddot_r_b((inc))/(scipy.constants.c/f0))/nlooks
         v11 = self.k_ground(-pulse_bw/2, -dta/2, f0=f0, ascending=ascending)[inc_ind]
         v21 = self.k_ground(pulse_bw/2, -dta/2, f0=f0, ascending=ascending)[inc_ind]
         v12 = self.k_ground(-pulse_bw/2, dta/2, f0=f0, ascending=ascending)[inc_ind]
@@ -714,7 +728,7 @@ class BistaticRadarGeometry(object):
                 'specsup': (v11, v21, v12, v22), 'center': kv0,  'bisect': (bs0, bs1) }
 
     def spectral_mask(self, inc, daz, mode='IWS', ascending=True, f0=None, drg=None,
-                      baseband=False, Nx=128, Ny=128):
+                      baseband=False, Nx=128, Ny=128, nlooks=1):
         """
         Find the positions of the spectral support region for a set of incidence
         angles and return the corresponding mask.
@@ -747,7 +761,7 @@ class BistaticRadarGeometry(object):
             Spectral support mask and kx and ky vectors.
         """
         from matplotlib.path import Path
-        support = self.inc2specsup(inc, mode=mode, ascending=ascending, f0=f0)
+        support = self.inc2specsup(inc, mode=mode, ascending=ascending, f0=f0, nlooks=nlooks)
         verts = np.zeros((4 , 2))
         verts[0,:] = support['specsup'][0][0:2]
         verts[1,:] = support['specsup'][1][0:2]
@@ -757,8 +771,8 @@ class BistaticRadarGeometry(object):
         if drg is None:
             drg = scipy.constants.c/2/support['pbw']/1.1/np.sin(support['inc'])
         if baseband:
-            kx = 2*np.pi * np.fft.fftshift(np.fft.fftfreq(256, drg))
-            ky = 2*np.pi * np.fft.fftshift(np.fft.fftfreq(256, daz))
+            kx = 2*np.pi * np.fft.fftshift(np.fft.fftfreq(Nx, drg))
+            ky = 2*np.pi * np.fft.fftshift(np.fft.fftfreq(Ny, daz))
             verts[:, 0] = verts[:, 0] - support['center'][0]
             verts[:, 1] = verts[:, 1] - support['center'][1]
         else:
@@ -860,3 +874,7 @@ if __name__ == '__main__':
     plt.figure()
     plt.plot(inc, 2*np.pi/atipar["dkzdb"]/9)
     plt.plot(inc, 2*np.pi/atipar["dkzdb_rar"]/9,"--")
+    plt.figure()
+    k0 = 2*np.pi/(3e8/5.4e9)
+    plt.plot(inc, -atipar["ddrdb"]*10*k0)
+    #plt.plot(inc, atipar["ddrdb_rar"]*10*k0,"--")
