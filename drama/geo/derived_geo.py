@@ -353,7 +353,9 @@ class BistaticRadarGeometry(object):
         Returns
         -------
         float or ndarray
-            The bistatic angle between the two instruments.
+            The bistatic angle between the two instruments. The angle is defined 
+            East-of-North, so a positive angle means that the companion looks
+            backward with respect the main satellite.
         """
         cmp_nrth = self.swth_r.inc2northing(inc_m, ascending=ascending)
         ref_nrth = self.swth_t.inc2northing(inc_m, ascending=ascending)
