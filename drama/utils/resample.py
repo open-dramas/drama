@@ -193,6 +193,78 @@ def linresample(data, samples_, axis=0, extrapolate=False, circular=False):
     return out
 
 
+def quadresample(data, samples_, axis=0, extrapolate=False, circular=False):
+    """Resamples data to new samples
+
+    Parameters
+    ----------
+    data :
+        ndarray
+    samples :
+        new samples (1D vector)
+    axis :
+        axis to be resampled (Default value = 0)
+    extrapolate :
+        extend if required repeating first or last sample (Default value = False)
+    samples_ :
+
+    circular :
+         (Default value = False)
+
+    Returns
+    -------
+
+    """
+    smp = np.array(samples_)  # Just to make sure
+    if circular:
+        ind_f = np.round(smp).astype(int)
+        delta0 = smp - (ind_f-1)
+        delta1 = smp - ind_f
+        delta2 = smp -(ind_f+1)
+        # Now a hack to account for the case that the last sample is the last input
+        # index
+        ind_0 = np.mod(ind_f - 1, data.shape[axis])
+        ind_1 = np.mod(ind_f, data.shape[axis])
+        ind_2 = np.mod(ind_f + 1, data.shape[axis])
+    else:
+        if not extrapolate:
+            if (smp.min() < 0) or (smp.max() > (data.shape[axis] - 1)):
+                print("Output samples out of bound")
+                raise NameError("linresample failed")
+        else:
+            smp = np.where(smp > 0, smp, 0)
+            smp = np.where(
+                smp <= data.shape[axis] - 1, smp, data.shape[axis] - 1
+            )
+        ind_f = np.round(smp).astype(int)
+        delta0 = smp - (ind_f-1)
+        delta1 = smp - ind_f
+        delta2 = smp - (ind_f+1)
+        # Now a hack to account for the case that the last sample is the last input
+        # index
+        ind_0 = ind_f - 1
+        delta0 = np.where(ind_0 >= 0, delta0, 0)
+        delta1 = np.where(ind_0 >= 0, delta1, 1)
+        delta2 = np.where(ind_0 >= 0, delta2, 2)
+        ind_0 = np.where(ind_0 >= 0, ind_0, 0)
+        ind_1 = ind_f
+        ind_2 = ind_f + 1
+        delta2 = np.where(ind_2 >= data.shape[axis], 0, delta2)
+        delta1 = np.where(ind_2 >= data.shape[axis], 1, delta1)
+        delta0 = np.where(ind_2 >= data.shape[axis], 2, delta0)
+        ind_2 = np.where(ind_2 >= data.shape[axis], data.shape[axis] - 1, ind_2)
+
+    dimorder = np.arange(data.ndim, dtype=int)
+    dimorder[0] = axis
+    dimorder[axis] = 0
+    data = np.transpose(data, dimorder)
+    out = (data[ind_0] * delta1 * delta2 / 2 -
+           data[ind_1] * delta0 * delta2 +
+           data[ind_2] * delta0 * delta1 / 2)
+    out = np.transpose(out, dimorder)
+    return out
+
+
 def interp_rat(rat, samples):
     """Read and interpolate samples from rat
 
@@ -294,3 +366,17 @@ def basemap_interp(
         )
 
     return dataout
+
+#%%
+# if __name__ == '__main__':
+#     x = np.linspace(0,2*np.pi,200)
+#     y = np.cos(x)
+#     x2 = np.linspace(0,2*np.pi, 50)
+#     y2 = np.cos(x2)
+#     y2rs = quadresample(y2, x/x2[1], circular=True)
+#     from matplotlib import pyplot as plt
+#     plt.figure()
+#     plt.plot(x,y)
+#     plt.plot(x, y2rs)
+#     plt.figure()
+#     plt.plot(x, y2rs - y)
