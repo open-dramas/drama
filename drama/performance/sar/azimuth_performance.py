@@ -800,7 +800,12 @@ def calc_aasr(
                 )
         else:
             wa_rx = 1
-        if hasattr(rxcnf, "we_rx"):
+        if hasattr(mcnf, "we_rx"):
+            # Do something
+            c0 = mcnf.we_rx[swth]
+            Ne = rxcnf.Ne
+            we_rx = c0 - (1 - c0) * np.cos(2 * np.pi * np.arange(Ne) / (Ne - 1))
+        elif hasattr(rxcnf, "we_rx"):
             if type(rxcnf.we_rx) is np.ndarray:
                 we_rx = rxcnf.we_rx
             else:
@@ -1540,17 +1545,22 @@ def calc_nesz(
                 )
         else:
             wa_rx = 1
-        if hasattr(rxcnf, "we_rx"):
+        if hasattr(mcnf, "we_rx"):
+            # Do something
+            c0 = mcnf.we_rx[swth]
+            Ne = rxcnf.Ne
+            we_rx = c0 - (1 - c0) * np.cos(2 * np.pi * np.arange(Ne) / (Ne - 1))
+
+        elif hasattr(rxcnf, "we_rx"):
             if type(rxcnf.we_rx) is np.ndarray:
                 we_rx = rxcnf.we_rx
             else:
                 c0 = rxcnf.we_rx
                 Ne = rxcnf.Ne
-                we_rx = c0 - (1 - c0) * np.cos(
-                    2 * np.pi * np.arange(Ne) / (Ne - 1)
-                )
+                we_rx = c0 - (1 - c0) * np.cos(2 * np.pi * np.arange(Ne) / (Ne - 1))
         else:
             we_rx = 1
+
         if hasattr(rxcnf, "azimuth_spacing"):
             azimuth_spacing = rxcnf.azimuth_spacing
         else:
@@ -1619,6 +1629,8 @@ def calc_nesz(
             spacing_e=elevation_spacing,
             element_pattern=rel_ant,
         )
+        #print(we_rx)
+        #print(rx_ant.g0)
 
     else:
         print("calc_nesz: using supplied rx pattern")

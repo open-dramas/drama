@@ -937,13 +937,15 @@ class pattern:
             if self.type_e == "phased_array":
                 le = np.sum(np.abs(self.we)) / self.Ne * self.Le
                 le_ = np.sum(np.abs(self.we) ** 2) / self.Ne * self.Le
+                #le = self.Le
+                #le_eff = np.sum(np.abs(self.we)) ** 2 / self.Ne
             elif self.type_e == "phased_spacedarray":
                 le = self.Le * self.Ne
-                le_ = le
+                le_eff = 1
             else:
                 le = self.Le
-                le_ = le
-            self.a_eff = la ** 2 / la_ * le ** 2 / le_
+                le_eff = 1
+            self.a_eff = (la * le) * (la / la_) * (le / le_)
             self.g0 = np.sqrt(4 * np.pi * self.a_eff / (self.wavelength ** 2))
 
     def elevation(self, ang, field=True, use_ne=False, steer_rad=None):

@@ -341,8 +341,12 @@ class RASR(RASRdata):
                     )
             else:
                 wa_rx = 1
-
-            if hasattr(rxcnf, "we_rx"):
+            if hasattr(mcnf, "we_rx"):
+                # Do something
+                c0 = mcnf.we_rx[swth]
+                Ne = rxcnf.Ne
+                we_rx = c0 - (1 - c0) * np.cos(2 * np.pi * np.arange(Ne) / (Ne - 1))
+            elif hasattr(rxcnf, "we_rx"):
                 if type(rxcnf.we_rx) is np.ndarray:
                     we_rx = rxcnf.we_rx
                 else:
