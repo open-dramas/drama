@@ -373,7 +373,17 @@ class RASR(RASRdata):
                 )  # because we do optimal pointing, which is not totally fair for burst modes
             else:
                 rx_el0 = np.degrees(np.mean(la_v)) - txcnf.tilt
-
+            # Elevation phase spoiling
+            #rx_az_phase_attr = "wa_rx_phase_%i" % int(swth + 1)
+            rx_el_phase_attr = "we_rx_phase_%i" % int(swth + 1)
+            mcnf = getattr(conf, modename)
+            if hasattr(mcnf, rx_el_phase_attr):
+                we_rx = we_rx * np.exp(1j * np.radians(getattr(mcnf, tx_el_phase_attr)))
+                print(np.angle(we_rx))
+                info.msg(
+                    "calc_nesz: applying elevation weighting to rx pattern!", 1
+                )
+                rx_el0 = 0  # Pointing given in phase!
             if hasattr(rxcnf, "element_pattern"):
                 self.info.msg("Initializing element pattern")
                 elcnf = getattr(conf, rxcnf.element_pattern)
