@@ -83,6 +83,255 @@ def beamcentertime_to_zeroDopplertime(bct, steering_rate, dudt):
     return zdt
 
 
+def define_tx_ant(conf, txname, modename, swth, la_v, Tanalysis, info):
+    """Creates the tx antenna pattern object
+
+    Args:
+        conf (_type_): object containing SAR configuration
+        txname (str): Name of tx in configuration file
+        modename (str): Name of mode, which should correspond to as section in cfg file
+        swth (int): sub-swath number, starting at 0
+        la_v (np.ndarray): array of look angles 
+        Tanalysis (float): Time span analyzed, this is relevant to pre-compute the patterns
+        info (obj): object for logging
+
+    Returns:
+        pattern: pattern object
+    """
+
+    # retrieve relevant sections of configuration   
+    txcnf = getattr(conf, txname)
+    mcnf = getattr(conf, modename)
+    (
+        incs,
+        PRFs,
+        proc_bw,
+        steering_rates,
+        burst_lengths,
+        short_name,
+        proc_tap,
+        tau_p,
+        bw_p,
+    ) = mode_from_conf(conf, modename)
+    if hasattr(txcnf, "wa_tx"):
+        wa_tx = txcnf.wa_tx
+    else:
+        wa_tx = 1
+    if hasattr(txcnf, "we_tx"):
+        we_tx = txcnf.we_tx
+    else:
+        we_tx = 1
+    tx_az_phase_attr = "wa_tx_phase_%i" % int(swth + 1)
+    tx_el_phase_attr = "we_tx_phase_%i" % int(swth + 1)
+    
+    if hasattr(mcnf, tx_el_phase_attr):
+        we_tx = np.exp(1j * np.radians(getattr(mcnf, tx_el_phase_attr)))
+        # print(np.angle(we_tx))
+        info.msg(
+            "calc_nesz: applying elevation weighting to tx pattern!", 1
+        )
+        el0 = 0  # Pointing given in phase!
+    else:
+        we_tx = 1
+        el0 = np.degrees(np.mean(la_v)) - txcnf.tilt
+    # PLD 20220114 Adding code for azimuth beam spoiling
+    if hasattr(mcnf, tx_az_phase_attr):
+        info.msg("Applying azimuth phase spoiling. This will probably not work with azimuth steeing modes", 1)
+        wa_tx = np.exp(1j * np.radians(getattr(mcnf, tx_az_phase_attr)))
+        # print(np.angle(we_tx))
+
+        az0 = 0  # Pointing given in phase!
+    if hasattr(txcnf, "element_pattern"):
+        if type(txcnf.element_pattern) == list:
+            rel_ant = []
+            for elcnf__ in txcnf.element_pattern:
+                elcnf_ = getattr(conf, elcnf__)
+                el_ant_ = pattern(conf.sar.f0,
+                                    type_a=elcnf_.type_a,
+                                    type_e=elcnf_.type_e,
+                                    La=elcnf_.La,
+                                    Le=elcnf_.Le,
+                                    el0=(np.degrees(np.mean(la_v)) - elcnf_.tilt),
+                                    Nel_a=elcnf_.Na,
+                                    Nel_e=elcnf_.Ne,
+                                    wa=elcnf_.wa_tx,
+                                    we=elcnf_.we_tx,
+                                    steering_rate=steering_rates[swth],
+                                    Tanalysis=Tanalysis)
+                el_ant.append(el_ant_)
+        else:
+            elcnf = getattr(conf, txcnf.element_pattern)
+            el_ant = pattern(conf.sar.f0,
+                                type_a=elcnf.type_a,
+                                type_e=elcnf.type_e,
+                                La=elcnf.La,
+                                Le=elcnf.Le,
+                                el0=(np.degrees(np.mean(la_v)) - elcnf.tilt),
+                                Nel_a=elcnf.Na,
+                                Nel_e=elcnf.Ne,
+                                wa=elcnf.wa_tx,
+                                we=elcnf.we_tx,
+                                steering_rate=steering_rates[swth],
+                                Tanalysis=Tanalysis)
+    else:
+        el_ant = None
+    tx_ant = pattern(
+        conf.sar.f0,
+        type_a=txcnf.type_a,
+        type_e=txcnf.type_e,
+        La=txcnf.La,
+        Le=txcnf.Le,
+        el0=el0,
+        Nel_a=txcnf.Na,
+        Nel_e=txcnf.Ne,
+        wa=wa_tx,
+        we=we_tx,
+        steering_rate=steering_rates[swth],
+        Tanalysis=Tanalysis,
+        element_pattern=el_ant,
+    )
+    return tx_ant
+
+
+def define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysis, info):
+    """Creates the tx antenna pattern object
+
+    Args:
+        conf (_type_): object containing SAR configuration
+        txname (str): Name of tx in configuration file
+        modename (str): Name of mode, which should correspond to as section in cfg file
+        swth (int): sub-swath number, starting at 0
+        bistatic (bool): 
+        la_v (np.ndarray): array of look angles 
+        Tanalysis (float): Time span analyzed, this is relevant to pre-compute the patterns
+        info (obj): object for logging
+
+    Returns:
+        pattern: pattern object
+    """
+    txcnf = getattr(conf, txname)
+    rxcnf = getattr(conf, rxname)
+    mcnf = getattr(conf, modename)
+    (
+        incs,
+        PRFs,
+        proc_bw,
+        steering_rates,
+        burst_lengths,
+        short_name,
+        proc_tap,
+        tau_p,
+        bw_p,
+    ) = mode_from_conf(conf, modename)
+    if hasattr(rxcnf, "wa_rx"):
+        if type(rxcnf.wa_rx) is np.ndarray:
+            wa_rx = rxcnf.wa_rx
+        else:
+            c0 = rxcnf.wa_rx
+            Na = rxcnf.Na
+            wa_rx = c0 - (1 - c0) * np.cos(
+                2 * np.pi * np.arange(Na) / (Na - 1)
+            )
+    else:
+        wa_rx = 1
+    if hasattr(mcnf, "we_rx"):
+        # Do something
+        c0 = mcnf.we_rx[swth]
+        Ne = rxcnf.Ne
+        we_rx = c0 - (1 - c0) * np.cos(2 * np.pi * np.arange(Ne) / (Ne - 1))
+    elif hasattr(rxcnf, "we_rx"):
+        if type(rxcnf.we_rx) is np.ndarray:
+            we_rx = rxcnf.we_rx
+        else:
+            c0 = rxcnf.we_rx
+            Ne = rxcnf.Ne
+            we_rx = c0 - (1 - c0) * np.cos(
+                2 * np.pi * np.arange(Ne) / (Ne - 1)
+            )
+    else:
+        we_rx = 1
+
+    if hasattr(rxcnf, "azimuth_spacing"):
+        azimuth_spacing = rxcnf.azimuth_spacing
+    else:
+        azimuth_spacing = 1
+    if hasattr(rxcnf, "elevation_spacing"):
+        elevation_spacing = rxcnf.elevation_spacing
+    else:
+        elevation_spacing = 1
+    if bistatic:
+        # FIX-ME
+        rx_el0 = (
+            0
+        )  # because we do optimal pointing, which is not totally fair for burst modes
+    else:
+        rx_el0 = np.degrees(np.mean(la_v)) - txcnf.tilt
+
+    # Elevation phase spoiling
+    rx_el_phase_attr = "we_rx_phase_%i" % int(swth + 1)
+    if hasattr(mcnf, rx_el_phase_attr):
+        we_rx = we_rx * np.exp(1j * np.radians(getattr(mcnf, tx_el_phase_attr)))
+        print(np.angle(we_rx))
+        info.msg(
+            "calc_nesz: applying elevation weighting to rx pattern!", 1
+        )
+        rx_el0 = 0  # Pointing given in phase! 
+    if hasattr(rxcnf, "element_pattern"):
+        info.msg("Initializing element pattern")
+
+        if type(rxcnf.element_pattern) == list:
+            rel_ant = []
+            for elcnf__ in rxcnf.element_pattern:
+                elcnf_ = getattr(conf, elcnf__)
+                rel_ant_ = pattern(conf.sar.f0,
+                                    type_a=elcnf_.type_a,
+                                    type_e=elcnf_.type_e,
+                                    La=elcnf_.La,
+                                    Le=elcnf_.Le,
+                                    el0=rx_el0,
+                                    Nel_a=elcnf_.Na,
+                                    Nel_e=elcnf_.Ne,
+                                    wa=elcnf_.wa_rx,
+                                    we=elcnf_.we_rx,
+                                    steering_rate=steering_rates[swth],
+                                    Tanalysis=Tanalysis)
+                rel_ant.append(rel_ant_)
+        else:
+            elcnf = getattr(conf, rxcnf.element_pattern)
+            rel_ant = pattern(conf.sar.f0,
+                                type_a=elcnf.type_a,
+                                type_e=elcnf.type_e,
+                                La=elcnf.La,
+                                Le=elcnf.Le,
+                                el0=rx_el0,
+                                Nel_a=elcnf.Na,
+                                Nel_e=elcnf.Ne,
+                                wa=elcnf.wa_rx,
+                                we=elcnf.we_rx,
+                                steering_rate=steering_rates[swth],
+                                Tanalysis=Tanalysis)
+    else:
+        rel_ant = None
+    rx_ant = pattern(
+        conf.sar.f0,
+        type_a=rxcnf.type_a,
+        type_e=rxcnf.type_e,
+        La=rxcnf.La,
+        Le=rxcnf.Le,
+        el0=rx_el0,
+        Nel_a=rxcnf.Na,
+        Nel_e=rxcnf.Ne,
+        wa=wa_rx,
+        we=we_rx,
+        steering_rate=steering_rates[swth],
+        Tanalysis=Tanalysis,
+        spacing_a=azimuth_spacing,
+        spacing_e=elevation_spacing,
+        element_pattern=rel_ant,
+    )
+    return rx_ant
+
+
 def plot_pattern(
     tv,
     t_bc,
@@ -677,6 +926,7 @@ def calc_aasr(
     ) = mode_from_conf(conf, modename)
     Npts = 256
     if modename == "stripmap_wideswath":
+        # PLD 2022/09/07 This is an old hack by Lorenzo to model distributed SAR systems, to be reviewed at some point
         PRF = PRFs[swth] * conf.stripmap_wideswath.n_sat
     else:
         PRF = PRFs[swth]
@@ -708,183 +958,15 @@ def calc_aasr(
     )
 
     info.msg("Compute Patterns", 2)
-    if hasattr(txcnf, "wa_tx"):
-        wa_tx = txcnf.wa_tx
-    else:
-        wa_tx = 1
-    if hasattr(rxcnf, "we_tx"):
-        we_tx = rxcnf.we_tx
-    else:
-        we_tx = 1
-    if tx_ant is None:
-        tx_az_phase_attr = "wa_tx_phase_%i" % int(swth + 1)
-        tx_el_phase_attr = "we_tx_phase_%i" % int(swth + 1)
-        mcnf = getattr(conf, modename)
-        if hasattr(mcnf, tx_el_phase_attr):
-            we_tx = np.exp(1j * np.radians(getattr(mcnf, tx_el_phase_attr)))
-            # print(np.angle(we_tx))
-            info.msg(
-                "calc_nesz: applying elevation weighting to tx pattern!", 1
-            )
-            el0 = 0  # Pointing given in phase!
-        else:
-            we_tx = 1
-            el0 = np.degrees(np.mean(la_v)) - txcnf.tilt
-        # PLD 20220114 Adding code for azimuth beam spoiling
-        if hasattr(mcnf, tx_az_phase_attr):
-            info.msg("Applying azimuth phase spoiling. This will probably not work with azimuth steeing modes", 1)
-            wa_tx = np.exp(1j * np.radians(getattr(mcnf, tx_az_phase_attr)))
-            # print(np.angle(we_tx))
 
-            az0 = 0  # Pointing given in phase!
-        if hasattr(txcnf, "element_pattern"):
-            if type(txcnf.element_pattern) == list:
-                rel_ant = []
-                for elcnf__ in txcnf.element_pattern:
-                    elcnf_ = getattr(conf, elcnf__)
-                    el_ant_ = pattern(conf.sar.f0,
-                                      type_a=elcnf_.type_a,
-                                      type_e=elcnf_.type_e,
-                                      La=elcnf_.La,
-                                      Le=elcnf_.Le,
-                                      el0=(np.degrees(np.mean(la_v)) - elcnf_.tilt),
-                                      Nel_a=elcnf_.Na,
-                                      Nel_e=elcnf_.Ne,
-                                      wa=elcnf_.wa_tx,
-                                      we=elcnf_.we_tx,
-                                      steering_rate=steering_rates[swth],
-                                      Tanalysis=Tanalysis)
-                    el_ant.append(el_ant_)
-            else:
-                elcnf = getattr(conf, txcnf.element_pattern)
-                el_ant = pattern(conf.sar.f0,
-                                 type_a=elcnf.type_a,
-                                 type_e=elcnf.type_e,
-                                 La=elcnf.La,
-                                 Le=elcnf.Le,
-                                 el0=(np.degrees(np.mean(la_v)) - elcnf.tilt),
-                                 Nel_a=elcnf.Na,
-                                 Nel_e=elcnf.Ne,
-                                 wa=elcnf.wa_tx,
-                                 we=elcnf.we_tx,
-                                 steering_rate=steering_rates[swth],
-                                 Tanalysis=Tanalysis)
-        else:
-            el_ant = None
-        tx_ant = pattern(
-            conf.sar.f0,
-            type_a=txcnf.type_a,
-            type_e=txcnf.type_e,
-            La=txcnf.La,
-            Le=txcnf.Le,
-            el0=el0,
-            Nel_a=txcnf.Na,
-            Nel_e=txcnf.Ne,
-            wa=wa_tx,
-            we=we_tx,
-            steering_rate=steering_rates[swth],
-            Tanalysis=Tanalysis,
-            element_pattern=el_ant,
-        )
+    #mcnf = getattr(conf, modename)
+    if tx_ant is None:
+        tx_ant = define_tx_ant(conf, txname, modename, swth, la_v, Tanalysis, info)
     else:
         info.msg("calc_aasr: using supplied tx pattern")
+
     if rx_ant is None:
-        if hasattr(rxcnf, "wa_rx"):
-            if type(rxcnf.wa_rx) is np.ndarray:
-                wa_rx = rxcnf.wa_rx
-            else:
-                c0 = rxcnf.wa_rx
-                Na = rxcnf.Na
-                wa_rx = c0 - (1 - c0) * np.cos(
-                    2 * np.pi * np.arange(Na) / (Na - 1)
-                )
-        else:
-            wa_rx = 1
-        if hasattr(mcnf, "we_rx"):
-            # Do something
-            c0 = mcnf.we_rx[swth]
-            Ne = rxcnf.Ne
-            we_rx = c0 - (1 - c0) * np.cos(2 * np.pi * np.arange(Ne) / (Ne - 1))
-        elif hasattr(rxcnf, "we_rx"):
-            if type(rxcnf.we_rx) is np.ndarray:
-                we_rx = rxcnf.we_rx
-            else:
-                c0 = rxcnf.we_rx
-                Ne = rxcnf.Ne
-                we_rx = c0 - (1 - c0) * np.cos(
-                    2 * np.pi * np.arange(Ne) / (Ne - 1)
-                )
-        else:
-            we_rx = 1
-
-        if hasattr(rxcnf, "azimuth_spacing"):
-            azimuth_spacing = rxcnf.azimuth_spacing
-        else:
-            azimuth_spacing = 1
-        if hasattr(rxcnf, "elevation_spacing"):
-            elevation_spacing = rxcnf.elevation_spacing
-        else:
-            elevation_spacing = 1
-        if bistatic:
-            # FIX-ME
-            rx_el0 = (
-                0
-            )  # because we do optimal pointing, which is not totally fair for burst modes
-        else:
-            rx_el0 = np.degrees(np.mean(la_v)) - txcnf.tilt
-        if hasattr(rxcnf, "element_pattern"):
-            info.msg("Initializing element pattern")
-
-            if type(rxcnf.element_pattern) == list:
-                rel_ant = []
-                for elcnf__ in rxcnf.element_pattern:
-                    elcnf_ = getattr(conf, elcnf__)
-                    rel_ant_ = pattern(conf.sar.f0,
-                                       type_a=elcnf_.type_a,
-                                       type_e=elcnf_.type_e,
-                                       La=elcnf_.La,
-                                       Le=elcnf_.Le,
-                                       el0=rx_el0,
-                                       Nel_a=elcnf_.Na,
-                                       Nel_e=elcnf_.Ne,
-                                       wa=elcnf_.wa_rx,
-                                       we=elcnf_.we_rx,
-                                       steering_rate=steering_rates[swth],
-                                       Tanalysis=Tanalysis)
-                    rel_ant.append(rel_ant_)
-            else:
-                elcnf = getattr(conf, rxcnf.element_pattern)
-                rel_ant = pattern(conf.sar.f0,
-                                  type_a=elcnf.type_a,
-                                  type_e=elcnf.type_e,
-                                  La=elcnf.La,
-                                  Le=elcnf.Le,
-                                  el0=rx_el0,
-                                  Nel_a=elcnf.Na,
-                                  Nel_e=elcnf.Ne,
-                                  wa=elcnf.wa_rx,
-                                  we=elcnf.we_rx,
-                                  steering_rate=steering_rates[swth],
-                                  Tanalysis=Tanalysis)
-        else:
-            rel_ant = None
-        rx_ant = pattern(
-            conf.sar.f0,
-            type_a=rxcnf.type_a,
-            type_e=rxcnf.type_e,
-            La=rxcnf.La,
-            Le=rxcnf.Le,
-            el0=rx_el0,
-            Nel_a=rxcnf.Na,
-            Nel_e=rxcnf.Ne,
-            wa=wa_rx,
-            we=we_rx,
-            steering_rate=steering_rates[swth],
-            Tanalysis=Tanalysis,
-            spacing_a=azimuth_spacing,
-            spacing_e=elevation_spacing,
-            element_pattern=rel_ant,
-        )
+        rx_ant = define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysis, info)
     else:
         print("calc_aasr: using supplied rx pattern")
 
@@ -1453,199 +1535,207 @@ def calc_nesz(
     )
 
     info.msg("Compute Patterns", 1)
-    if hasattr(txcnf, "wa_tx"):
-        wa_tx = txcnf.wa_tx
-    else:
-        wa_tx = 1
     if tx_ant is None:
-        tx_az_phase_attr = "wa_tx_phase_%i" % int(swth + 1)
-        tx_el_phase_attr = "we_tx_phase_%i" % int(swth + 1)
-        mcnf = getattr(conf, modename)
-        if hasattr(mcnf, tx_el_phase_attr):
-            we_tx = np.exp(1j * np.radians(getattr(mcnf, tx_el_phase_attr)))
-            #print(np.angle(we_tx))
-            info.msg(
-                "calc_nesz: applying elevation weighting to tx pattern!", 1
-            )
-            el0 = 0  # Pointing given in phase!
-        else:
-            we_tx = 1
-            el0 = np.degrees(np.mean(la_v)) - txcnf.tilt
-        # PLD 20220114 Adding code for azimuth beam spoiling
-        if hasattr(mcnf, tx_az_phase_attr):
-            info.msg("Applying azimuth phase spoiling. This will probably not work with azimuth steeing modes", 1)
-            wa_tx = np.exp(1j * np.radians(getattr(mcnf, tx_az_phase_attr)))
-            # print(np.angle(we_tx))
-            info.msg(
-                "calc_nesz: applying elevation weighting to tx pattern!", 1
-            )
-            az0 = 0  # Pointing given in phase!
-
-
-        if hasattr(txcnf, "element_pattern"):
-            if type(txcnf.element_pattern) == list:
-                el_ant = []
-                for elcnf__ in txcnf.element_pattern:
-                    elcnf_ = getattr(conf, elcnf__)
-                    el_ant_ = pattern(conf.sar.f0,
-                                      type_a=elcnf_.type_a,
-                                      type_e=elcnf_.type_e,
-                                      La=elcnf_.La,
-                                      Le=elcnf_.Le,
-                                      el0=(np.degrees(np.mean(la_v)) - elcnf_.tilt),
-                                      Nel_a=elcnf_.Na,
-                                      Nel_e=elcnf_.Ne,
-                                      wa=elcnf_.wa_tx,
-                                      we=elcnf_.we_tx,
-                                      steering_rate=steering_rates[swth],
-                                      Tanalysis=Tanalysis)
-                    el_ant.append(el_ant_)
-            else:
-                elcnf = getattr(conf, txcnf.element_pattern)
-                el_ant = pattern(conf.sar.f0,
-                                 type_a=elcnf.type_a,
-                                 type_e=elcnf.type_e,
-                                 La=elcnf.La,
-                                 Le=elcnf.Le,
-                                 el0=(np.degrees(np.mean(la_v)) - elcnf.tilt),
-                                 Nel_a=elcnf.Na,
-                                 Nel_e=elcnf.Ne,
-                                 wa=elcnf.wa_tx,
-                                 we=elcnf.we_tx,
-                                 steering_rate=steering_rates[swth],
-                                 Tanalysis=Tanalysis)
-        else:
-            el_ant = None
-        tx_ant = pattern(
-            conf.sar.f0,
-            type_a=txcnf.type_a,
-            type_e=txcnf.type_e,
-            La=txcnf.La,
-            Le=txcnf.Le,
-            el0=el0,
-            Nel_a=txcnf.Na,
-            Nel_e=txcnf.Ne,
-            wa=wa_tx,
-            we=we_tx,
-            steering_rate=steering_rates[swth],
-            Tanalysis=Tanalysis,
-            element_pattern=el_ant,
-        )
+        tx_ant = define_tx_ant(conf, txname, modename, swth, la_v, Tanalysis, info)
     else:
-        info.msg("calc_nesz: using supplied tx pattern")
+        info.msg("calc_aasr: using supplied tx pattern")
+
     if rx_ant is None:
-        if hasattr(rxcnf, "wa_rx"):
-            if type(rxcnf.wa_rx) is np.ndarray:
-                wa_rx = rxcnf.wa_rx
-            else:
-                c0 = rxcnf.wa_rx
-                Na = rxcnf.Na
-                wa_rx = c0 - (1 - c0) * np.cos(
-                    2 * np.pi * np.arange(Na) / (Na - 1)
-                )
-        else:
-            wa_rx = 1
-        if hasattr(mcnf, "we_rx"):
-            # Do something
-            c0 = mcnf.we_rx[swth]
-            Ne = rxcnf.Ne
-            we_rx = c0 - (1 - c0) * np.cos(2 * np.pi * np.arange(Ne) / (Ne - 1))
-
-        elif hasattr(rxcnf, "we_rx"):
-            if type(rxcnf.we_rx) is np.ndarray:
-                we_rx = rxcnf.we_rx
-            else:
-                c0 = rxcnf.we_rx
-                Ne = rxcnf.Ne
-                we_rx = c0 - (1 - c0) * np.cos(2 * np.pi * np.arange(Ne) / (Ne - 1))
-        else:
-            we_rx = 1
-
-        if hasattr(rxcnf, "azimuth_spacing"):
-            azimuth_spacing = rxcnf.azimuth_spacing
-        else:
-            azimuth_spacing = 1
-        if hasattr(rxcnf, "elevation_spacing"):
-            elevation_spacing = rxcnf.elevation_spacing
-        else:
-            elevation_spacing = 1
-        if bistatic:
-            # FIX-ME
-            rx_el0 = (
-                0
-            )  # because we do optimal pointing, which is not totally fair for burst modes
-        else:
-            rx_el0 = np.degrees(np.mean(la_v)) - txcnf.tilt
-        # Elevation phase spoiling
-        #rx_az_phase_attr = "wa_rx_phase_%i" % int(swth + 1)
-        rx_el_phase_attr = "we_rx_phase_%i" % int(swth + 1)
-        mcnf = getattr(conf, modename)
-        if hasattr(mcnf, rx_el_phase_attr):
-            we_rx = we_rx * np.exp(1j * np.radians(getattr(mcnf, tx_el_phase_attr)))
-            print(np.angle(we_rx))
-            info.msg(
-                "calc_nesz: applying elevation weighting to rx pattern!", 1
-            )
-            rx_el0 = 0  # Pointing given in phase!
-
-        if hasattr(rxcnf, "element_pattern"):
-            info.msg("Initializing element pattern")
-
-            if type(rxcnf.element_pattern) == list:
-                rel_ant = []
-                for elcnf__ in rxcnf.element_pattern:
-                    elcnf_ = getattr(conf, elcnf__)
-                    rel_ant_ = pattern(conf.sar.f0,
-                                       type_a=elcnf_.type_a,
-                                       type_e=elcnf_.type_e,
-                                       La=elcnf_.La,
-                                       Le=elcnf_.Le,
-                                       el0=rx_el0,
-                                       Nel_a=elcnf_.Na,
-                                       Nel_e=elcnf_.Ne,
-                                       wa=elcnf_.wa_rx,
-                                       we=elcnf_.we_rx,
-                                       steering_rate=steering_rates[swth],
-                                       Tanalysis=Tanalysis)
-                    rel_ant.append(rel_ant_)
-            else:
-                elcnf = getattr(conf, rxcnf.element_pattern)
-                rel_ant = pattern(conf.sar.f0,
-                                  type_a=elcnf.type_a,
-                                  type_e=elcnf.type_e,
-                                  La=elcnf.La,
-                                  Le=elcnf.Le,
-                                  el0=rx_el0,
-                                  Nel_a=elcnf.Na,
-                                  Nel_e=elcnf.Ne,
-                                  wa=elcnf.wa_rx,
-                                  we=elcnf.we_rx,
-                                  steering_rate=steering_rates[swth],
-                                  Tanalysis=Tanalysis)
-        else:
-            rel_ant = None
-        rx_ant = pattern(
-            conf.sar.f0,
-            type_a=rxcnf.type_a,
-            type_e=rxcnf.type_e,
-            La=rxcnf.La,
-            Le=rxcnf.Le,
-            el0=rx_el0,
-            Nel_a=rxcnf.Na,
-            Nel_e=rxcnf.Ne,
-            wa=wa_rx,
-            we=we_rx,
-            steering_rate=steering_rates[swth],
-            Tanalysis=Tanalysis,
-            spacing_a=azimuth_spacing,
-            spacing_e=elevation_spacing,
-            element_pattern=rel_ant,
-        )
-        #print(we_rx)
-        #print(rx_ant.g0)
-
+        rx_ant = define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysis, info)
     else:
-        print("calc_nesz: using supplied rx pattern")
+        print("calc_aasr: using supplied rx pattern")
+    
+    # PLD moved all code to generate patterns below here to functions called before this comment.
+    # TODO: Remove commented out code altogether once we are sure this works.
+    # if tx_ant is None:
+    #     tx_az_phase_attr = "wa_tx_phase_%i" % int(swth + 1)
+    #     tx_el_phase_attr = "we_tx_phase_%i" % int(swth + 1)
+    #     mcnf = getattr(conf, modename)
+    #     if hasattr(mcnf, tx_el_phase_attr):
+    #         we_tx = np.exp(1j * np.radians(getattr(mcnf, tx_el_phase_attr)))
+    #         #print(np.angle(we_tx))
+    #         info.msg(
+    #             "calc_nesz: applying elevation weighting to tx pattern!", 1
+    #         )
+    #         el0 = 0  # Pointing given in phase!
+    #     else:
+    #         we_tx = 1
+    #         el0 = np.degrees(np.mean(la_v)) - txcnf.tilt
+    #     # PLD 20220114 Adding code for azimuth beam spoiling
+    #     if hasattr(mcnf, tx_az_phase_attr):
+    #         info.msg("Applying azimuth phase spoiling. This will probably not work with azimuth steeing modes", 1)
+    #         wa_tx = np.exp(1j * np.radians(getattr(mcnf, tx_az_phase_attr)))
+    #         # print(np.angle(we_tx))
+    #         info.msg(
+    #             "calc_nesz: applying elevation weighting to tx pattern!", 1
+    #         )
+    #         az0 = 0  # Pointing given in phase!
+
+
+    #     if hasattr(txcnf, "element_pattern"):
+    #         if type(txcnf.element_pattern) == list:
+    #             el_ant = []
+    #             for elcnf__ in txcnf.element_pattern:
+    #                 elcnf_ = getattr(conf, elcnf__)
+    #                 el_ant_ = pattern(conf.sar.f0,
+    #                                   type_a=elcnf_.type_a,
+    #                                   type_e=elcnf_.type_e,
+    #                                   La=elcnf_.La,
+    #                                   Le=elcnf_.Le,
+    #                                   el0=(np.degrees(np.mean(la_v)) - elcnf_.tilt),
+    #                                   Nel_a=elcnf_.Na,
+    #                                   Nel_e=elcnf_.Ne,
+    #                                   wa=elcnf_.wa_tx,
+    #                                   we=elcnf_.we_tx,
+    #                                   steering_rate=steering_rates[swth],
+    #                                   Tanalysis=Tanalysis)
+    #                 el_ant.append(el_ant_)
+    #         else:
+    #             elcnf = getattr(conf, txcnf.element_pattern)
+    #             el_ant = pattern(conf.sar.f0,
+    #                              type_a=elcnf.type_a,
+    #                              type_e=elcnf.type_e,
+    #                              La=elcnf.La,
+    #                              Le=elcnf.Le,
+    #                              el0=(np.degrees(np.mean(la_v)) - elcnf.tilt),
+    #                              Nel_a=elcnf.Na,
+    #                              Nel_e=elcnf.Ne,
+    #                              wa=elcnf.wa_tx,
+    #                              we=elcnf.we_tx,
+    #                              steering_rate=steering_rates[swth],
+    #                              Tanalysis=Tanalysis)
+    #     else:
+    #         el_ant = None
+    #     tx_ant = pattern(
+    #         conf.sar.f0,
+    #         type_a=txcnf.type_a,
+    #         type_e=txcnf.type_e,
+    #         La=txcnf.La,
+    #         Le=txcnf.Le,
+    #         el0=el0,
+    #         Nel_a=txcnf.Na,
+    #         Nel_e=txcnf.Ne,
+    #         wa=wa_tx,
+    #         we=we_tx,
+    #         steering_rate=steering_rates[swth],
+    #         Tanalysis=Tanalysis,
+    #         element_pattern=el_ant,
+    #     )
+    # else:
+    #     info.msg("calc_nesz: using supplied tx pattern")
+    # if rx_ant is None:
+    #     if hasattr(rxcnf, "wa_rx"):
+    #         if type(rxcnf.wa_rx) is np.ndarray:
+    #             wa_rx = rxcnf.wa_rx
+    #         else:
+    #             c0 = rxcnf.wa_rx
+    #             Na = rxcnf.Na
+    #             wa_rx = c0 - (1 - c0) * np.cos(
+    #                 2 * np.pi * np.arange(Na) / (Na - 1)
+    #             )
+    #     else:
+    #         wa_rx = 1
+    #     if hasattr(mcnf, "we_rx"):
+    #         # Do something
+    #         c0 = mcnf.we_rx[swth]
+    #         Ne = rxcnf.Ne
+    #         we_rx = c0 - (1 - c0) * np.cos(2 * np.pi * np.arange(Ne) / (Ne - 1))
+
+    #     elif hasattr(rxcnf, "we_rx"):
+    #         if type(rxcnf.we_rx) is np.ndarray:
+    #             we_rx = rxcnf.we_rx
+    #         else:
+    #             c0 = rxcnf.we_rx
+    #             Ne = rxcnf.Ne
+    #             we_rx = c0 - (1 - c0) * np.cos(2 * np.pi * np.arange(Ne) / (Ne - 1))
+    #     else:
+    #         we_rx = 1
+
+    #     if hasattr(rxcnf, "azimuth_spacing"):
+    #         azimuth_spacing = rxcnf.azimuth_spacing
+    #     else:
+    #         azimuth_spacing = 1
+    #     if hasattr(rxcnf, "elevation_spacing"):
+    #         elevation_spacing = rxcnf.elevation_spacing
+    #     else:
+    #         elevation_spacing = 1
+    #     if bistatic:
+    #         # FIX-ME
+    #         rx_el0 = (
+    #             0
+    #         )  # because we do optimal pointing, which is not totally fair for burst modes
+    #     else:
+    #         rx_el0 = np.degrees(np.mean(la_v)) - txcnf.tilt
+    #     # Elevation phase spoiling
+    #     #rx_az_phase_attr = "wa_rx_phase_%i" % int(swth + 1)
+    #     rx_el_phase_attr = "we_rx_phase_%i" % int(swth + 1)
+    #     mcnf = getattr(conf, modename)
+    #     if hasattr(mcnf, rx_el_phase_attr):
+    #         we_rx = we_rx * np.exp(1j * np.radians(getattr(mcnf, tx_el_phase_attr)))
+    #         print(np.angle(we_rx))
+    #         info.msg(
+    #             "calc_nesz: applying elevation weighting to rx pattern!", 1
+    #         )
+    #         rx_el0 = 0  # Pointing given in phase!
+
+    #     if hasattr(rxcnf, "element_pattern"):
+    #         info.msg("Initializing element pattern")
+
+    #         if type(rxcnf.element_pattern) == list:
+    #             rel_ant = []
+    #             for elcnf__ in rxcnf.element_pattern:
+    #                 elcnf_ = getattr(conf, elcnf__)
+    #                 rel_ant_ = pattern(conf.sar.f0,
+    #                                    type_a=elcnf_.type_a,
+    #                                    type_e=elcnf_.type_e,
+    #                                    La=elcnf_.La,
+    #                                    Le=elcnf_.Le,
+    #                                    el0=rx_el0,
+    #                                    Nel_a=elcnf_.Na,
+    #                                    Nel_e=elcnf_.Ne,
+    #                                    wa=elcnf_.wa_rx,
+    #                                    we=elcnf_.we_rx,
+    #                                    steering_rate=steering_rates[swth],
+    #                                    Tanalysis=Tanalysis)
+    #                 rel_ant.append(rel_ant_)
+    #         else:
+    #             elcnf = getattr(conf, rxcnf.element_pattern)
+    #             rel_ant = pattern(conf.sar.f0,
+    #                               type_a=elcnf.type_a,
+    #                               type_e=elcnf.type_e,
+    #                               La=elcnf.La,
+    #                               Le=elcnf.Le,
+    #                               el0=rx_el0,
+    #                               Nel_a=elcnf.Na,
+    #                               Nel_e=elcnf.Ne,
+    #                               wa=elcnf.wa_rx,
+    #                               we=elcnf.we_rx,
+    #                               steering_rate=steering_rates[swth],
+    #                               Tanalysis=Tanalysis)
+    #     else:
+    #         rel_ant = None
+    #     rx_ant = pattern(
+    #         conf.sar.f0,
+    #         type_a=rxcnf.type_a,
+    #         type_e=rxcnf.type_e,
+    #         La=rxcnf.La,
+    #         Le=rxcnf.Le,
+    #         el0=rx_el0,
+    #         Nel_a=rxcnf.Na,
+    #         Nel_e=rxcnf.Ne,
+    #         wa=wa_rx,
+    #         we=we_rx,
+    #         steering_rate=steering_rates[swth],
+    #         Tanalysis=Tanalysis,
+    #         spacing_a=azimuth_spacing,
+    #         spacing_e=elevation_spacing,
+    #         element_pattern=rel_ant,
+    #     )
+    #     #print(we_rx)
+    #     #print(rx_ant.g0)
+
+    # else:
+    #     print("calc_nesz: using supplied rx pattern")
 
     fdt0 = ghist.v_Dop_spl(la_v, 0) * 2 / wl
     fd0 = np.mean(fdt0)
