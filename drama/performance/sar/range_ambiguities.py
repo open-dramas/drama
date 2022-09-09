@@ -9,11 +9,15 @@ import drama.constants as cnst
 import drama.geo as geo
 import drama.utils as trtls
 from .antenna_patterns import pattern
-from .azimuth_performance import (
+
+from drama.performance.sar.sar_performance_common import (
     mode_from_conf,
     beamcentertime_to_zeroDopplertime,
+    define_tx_ant,
+    define_rx_ant,
     plot_pattern,
 )
+
 from drama.geo.geo_history import GeoHistory
 from drama.utils.misc import save_object, load_object
 
