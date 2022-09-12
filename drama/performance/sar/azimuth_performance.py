@@ -16,6 +16,7 @@ from drama.io import cfg
 from drama.utils.misc import save_object, load_object
 from drama.performance.sar.sar_performance_common import (
     mode_from_conf,
+    is_scansar,
     beamcentertime_to_zeroDopplertime,
     define_tx_ant,
     define_rx_ant,
@@ -522,6 +523,7 @@ def calc_aasr(
         tau_p,
         bw_p,
     ) = mode_from_conf(conf, modename)
+    scansar =  is_scansar(conf, modename)
     Npts = 256
     if modename == "stripmap_wideswath":
         # PLD 2022/09/07 This is an old hack by Lorenzo to model distributed SAR systems, to be reviewed at some point
@@ -625,6 +627,8 @@ def calc_aasr(
             t_in_bs = beamcentertime_to_zeroDopplertime(
                 bcts, steering_rate, np.mean(dudt)
             )
+            print(bcts)
+            print(t_in_bs)
         else:
             t_in_bs = np.array([0])
     else:
@@ -705,12 +709,20 @@ def calc_aasr(
         # Slant range and Doppler
         sr = ghist.sr_spl(la_v, tv)
         # Time at which we see Doppler ambiguities
-        fdt0 = ghist.v_Dop_spl.ev(la_v.reshape((la_v.size, 1)), t_bc) * 2 / wl
+        if scansar:
+            # The center if the Doppler window is determined by the azimuth position of the target
+            fdt0 = ghist.v_Dop_spl.ev(la_v.reshape((la_v.size, 1)), t_in_b) * 2 / wl
+        else:
+            fdt0 = ghist.v_Dop_spl.ev(la_v.reshape((la_v.size, 1)), t_bc) * 2 / wl
         famb = fdt0 + dfamb
         tuv = ghist.Doppler2tuv(la_v, famb, conf.sar.f0)
 
         t_amb = tuv[0]
-        dt_amb = t_amb - t_bc
+        if scansar:
+            # to be checked!
+            dt_amb = t_amb - t_in_b
+        else:
+            dt_amb = t_amb - t_bc
         dt_amb_out[t_in_b_ind] = dt_amb
         sr0 = ghist.sr_spl.ev(la_v.reshape((la_v.size, 1)), t0)
         sr_amb = ghist.sr_spl.ev(la_v.reshape((la_v.size, 1)), t_amb)
@@ -1102,6 +1114,7 @@ def calc_nesz(
         tau_p,
         bw_p,
     ) = mode_from_conf(conf, modename)
+    scansar =  is_scansar(conf, modename)
     Npts = 256
     if modename == "stripmap_wideswath":
         PRF = PRFs[swth] * conf.stripmap_wideswath.n_sat
@@ -1241,8 +1254,12 @@ def calc_nesz(
         # Slant range and Doppler
         sr = ghist.sr_spl(la_v, tv)
         # Time at which we see Doppler ambiguities
-        fdt0 = ghist.v_Dop_spl.ev(la_v.reshape((la_v.size, 1)), t_bc) * 2 / wl
-
+        if scansar:
+            # The center if the Doppler window is determined by the azimuth position of the target
+            fdt0 = ghist.v_Dop_spl.ev(la_v.reshape((la_v.size, 1)), t_in_b) * 2 / wl
+        else:
+            fdt0 = ghist.v_Dop_spl.ev(la_v.reshape((la_v.size, 1)), t_bc) * 2 / wl
+        
         # Look angle at t0 of ambiguity; we correct for range migration
         sr0e = ghist.sr_spl.ev(la_ve.reshape((la_ve.size, 1)), t0)
         sr2look = interpol.interp1d(sr0e.flatten(), la_ve)

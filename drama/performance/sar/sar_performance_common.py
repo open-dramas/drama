@@ -2,6 +2,7 @@
     NESZ, AASR and RASR
 """
 
+import os
 import matplotlib
 import numpy as np
 import scipy.interpolate as interpol
@@ -61,6 +62,19 @@ def mode_from_conf(conf, modename="stripmap"):
     except:
         mesg = "Mode %s is not defined" % modename
         raise ValueError(mesg)
+
+
+def is_scansar(conf, modename="stripmap"):
+    """ Checks if scansar mode, defaulting to False if paramters not defined """
+    try:
+        mcnf = getattr(conf, modename)
+        if mcnf.scansar:
+            iscnsr = True
+        else:
+            iscnsr = False
+    except:
+        iscnsr = False
+    return iscnsr
 
 
 def beamcentertime_to_zeroDopplertime(bct, steering_rate, dudt):
