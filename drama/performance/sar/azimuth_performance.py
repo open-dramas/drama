@@ -555,6 +555,8 @@ def calc_aasr(
         dau=dau,
         inc_range=inc_range + np.array([-3, 3]),
         verbosity=verbosity,
+        n_la_pts=400,
+
     )
 
     info.msg("Compute Patterns", 2)
@@ -732,7 +734,7 @@ def calc_aasr(
 
         # Look angle at t0 of ambiguity; we correct for range migration
         sr0e = ghist.sr_spl.ev(la_ve.reshape((la_ve.size, 1)), t0)
-        sr2look = interpol.interp1d(sr0e.flatten(), la_ve)
+        sr2look = interpol.interp1d(sr0e.flatten(), la_ve, 'quadratic')
         la_amb = sr2look(sr_amb).reshape(dt_amb.shape + (1,))
 
         # Geometry of ambiguities
@@ -1262,7 +1264,7 @@ def calc_nesz(
         
         # Look angle at t0 of ambiguity; we correct for range migration
         sr0e = ghist.sr_spl.ev(la_ve.reshape((la_ve.size, 1)), t0)
-        sr2look = interpol.interp1d(sr0e.flatten(), la_ve)
+        sr2look = interpol.interp1d(sr0e.flatten(), la_ve, 'quadratic')
 
         # Geometry of ambiguities
         tv_rshp = tv.reshape((1, 1, tv.size))
