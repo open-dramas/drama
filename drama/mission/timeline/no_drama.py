@@ -38,9 +38,14 @@ def viewing_geometry (par_file, mode, orbit_resolution, latitudes, longitudes):
         par_file, np.ravel(latitudes), np.ravel(longitudes), inc_angle_range=(mode.incs[0, 0], mode.incs[-1, 1]), dlat=orbit_resolution, dlon=orbit_resolution
     )
     
+	
+
     # Define number of ascending and descending observations per point
-    nr_asc_obs = np.array([len(acq.theta_i) for acq in timeline.asc_acqs]).reshape(longitudes.shape)
-    nr_desc_obs = np.array([len(acq.theta_i) for acq in timeline.desc_acqs]).reshape(longitudes.shape)
+
+    asc_acqs, desc_acqs = timeline.compute_timeline()
+
+    nr_asc_obs = np.array([len(acq.theta_i) for acq in asc_acqs]).reshape(longitudes.shape)
+    nr_desc_obs = np.array([len(acq.theta_i) for acq in desc_acqs]).reshape(longitudes.shape)
 
 
     # Define zero arrays to fill with incidence angles and azimuths of the ZDP later on
@@ -56,14 +61,14 @@ def viewing_geometry (par_file, mode, orbit_resolution, latitudes, longitudes):
 
     # Loop trough all points and safe the incidence angle and azimuth angles of the ZDP
     for i in range(len(np.ravel(latitudes))):
-        x_a = len(timeline.asc_acqs[i].theta_i)
-        x_d = len(timeline.desc_acqs[i].theta_i)
+        x_a = len(asc_acqs[i].theta_i)
+        x_d = len(desc_acqs[i].theta_i)
         
-        asc_inc[i,0:x_a] = timeline.asc_acqs[i].theta_i
-        asc_alpha[i,0:x_a] = timeline.asc_acqs[i].northing + 2*np.pi
+        asc_inc[i,0:x_a] = asc_acqs[i].theta_i
+        asc_alpha[i,0:x_a] = asc_acqs[i].northing + 2*np.pi
 
-        desc_inc[i,0:x_d] = timeline.desc_acqs[i].theta_i
-        desc_alpha[i,0:x_d] = timeline.desc_acqs[i].northing
+        desc_inc[i,0:x_d] = desc_acqs[i].theta_i
+        desc_alpha[i,0:x_d] = desc_acqs[i].northing
         
     return nr_asc_obs, nr_desc_obs, asc_inc, desc_inc, asc_alpha, desc_alpha
 
