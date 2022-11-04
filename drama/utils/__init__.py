@@ -38,6 +38,7 @@ from drama.utils.resample import (
     lincongrid2d,
     lincongrid,
     linresample,
+    quadresample,
     interp_rat,
     basemap_interp,
 )

@@ -9,11 +9,16 @@ import drama.constants as cnst
 import drama.geo as geo
 import drama.utils as trtls
 from .antenna_patterns import pattern
-from .azimuth_performance import (
+
+from drama.performance.sar.sar_performance_common import (
     mode_from_conf,
+    is_scansar,
     beamcentertime_to_zeroDopplertime,
+    define_tx_ant,
+    define_rx_ant,
     plot_pattern,
 )
+
 from drama.geo.geo_history import GeoHistory
 from drama.utils.misc import save_object, load_object
 
@@ -240,6 +245,7 @@ class RASR(RASRdata):
             tau_p,
             bw_p,
         ) = mode_from_conf(conf, modename)
+        scansar = is_scansar(conf, modename)
         Npts = 256
         PRF = PRFs[swth]
         if modename == "stripmap_wideswath":
@@ -283,127 +289,14 @@ class RASR(RASRdata):
         else:
             wa_tx = 1
         if tx_ant is None:
-            tx_phase_attr = "w_tx_phase_%i" % int(swth + 1)
-            mcnf = getattr(conf, modename)
-            if hasattr(mcnf, tx_phase_attr):
-                we_tx = np.exp(1j * np.radians(getattr(mcnf, tx_phase_attr)))
-                # print(np.angle(we_tx))
-                self.info.msg(
-                    "calc_nesz: applying elevation weighting to tx pattern!", 1
-                )
-                el0 = 0  # Pointing given in phase!
-            else:
-                we_tx = 1
-                el0 = np.degrees(np.mean(la_v)) - txcnf.tilt
-            if hasattr(txcnf, "element_pattern"):
-                elcnf = getattr(conf, txcnf.element_pattern)
-                el_ant = pattern(conf.sar.f0,
-                                 type_a=elcnf.type_a,
-                                 type_e=elcnf.type_e,
-                                 La=elcnf.La,
-                                 Le=elcnf.Le,
-                                 el0=el0,
-                                 Nel_a=elcnf.Na,
-                                 Nel_e=elcnf.Ne,
-                                 wa=elcnf.wa_tx,
-                                 we=elcnf.we_tx,
-                                 steering_rate=steering_rates[swth],
-                                 Tanalysis=Tanalysis)
-            else:
-                el_ant = None
-            tx_ant = pattern(
-                conf.sar.f0,
-                type_a=txcnf.type_a,
-                type_e=txcnf.type_e,
-                La=txcnf.La,
-                Le=txcnf.Le,
-                el0=el0,
-                Nel_a=txcnf.Na,
-                Nel_e=txcnf.Ne,
-                wa=wa_tx,
-                we=we_tx,
-                steering_rate=steering_rates[swth],
-                Tanalysis=Tanalysis,
-                element_pattern=el_ant,
-            )
+            tx_ant = define_tx_ant(conf, txname, modename, swth, la_v, Tanalysis, self.info)
+ 
 
         else:
             print("calc_rasr: using supplied tx pattern")
         if rx_ant is None:
-            if hasattr(rxcnf, "wa_rx"):
-                if type(rxcnf.wa_rx) is np.ndarray:
-                    wa_rx = rxcnf.wa_rx
-                else:
-                    c0 = rxcnf.wa_rx
-                    Na = rxcnf.Na
-                    wa_rx = c0 - (1 - c0) * np.cos(
-                        2 * np.pi * np.arange(Na) / (Na - 1)
-                    )
-            else:
-                wa_rx = 1
-
-            if hasattr(rxcnf, "we_rx"):
-                if type(rxcnf.we_rx) is np.ndarray:
-                    we_rx = rxcnf.we_rx
-                else:
-                    c0 = rxcnf.we_rx
-                    Ne = rxcnf.Ne
-                    we_rx = c0 - (1 - c0) * np.cos(
-                        2 * np.pi * np.arange(Ne) / (Ne - 1)
-                    )
-            else:
-                we_rx = 1
-
-            if hasattr(rxcnf, "azimuth_spacing"):
-                azimuth_spacing = rxcnf.azimuth_spacing
-            else:
-                azimuth_spacing = 1
-            if hasattr(rxcnf, "elevation_spacing"):
-                elevation_spacing = rxcnf.elevation_spacing
-            else:
-                elevation_spacing = 1
-            if bistatic:
-                # FIX-ME
-                rx_el0 = (
-                    0
-                )  # because we do optimal pointing, which is not totally fair for burst modes
-            else:
-                rx_el0 = np.degrees(np.mean(la_v)) - txcnf.tilt
-
-            if hasattr(rxcnf, "element_pattern"):
-                self.info.msg("Initializing element pattern")
-                elcnf = getattr(conf, rxcnf.element_pattern)
-                rel_ant = pattern(conf.sar.f0,
-                                  type_a=elcnf.type_a,
-                                  type_e=elcnf.type_e,
-                                  La=elcnf.La,
-                                  Le=elcnf.Le,
-                                  el0=rx_el0,
-                                  Nel_a=elcnf.Na,
-                                  Nel_e=elcnf.Ne,
-                                  wa=elcnf.wa_rx,
-                                  we=elcnf.we_rx,
-                                  steering_rate=steering_rates[swth],
-                                  Tanalysis=Tanalysis)
-            else:
-                rel_ant = None
-            rx_ant = pattern(
-                conf.sar.f0,
-                type_a=rxcnf.type_a,
-                type_e=rxcnf.type_e,
-                La=rxcnf.La,
-                Le=rxcnf.Le,
-                el0=rx_el0,
-                Nel_a=rxcnf.Na,
-                Nel_e=rxcnf.Ne,
-                wa=wa_rx,
-                we=we_rx,
-                steering_rate=steering_rates[swth],
-                Tanalysis=Tanalysis,
-                spacing_a=azimuth_spacing,
-                spacing_e=elevation_spacing,
-                element_pattern=rel_ant,
-            )
+            rx_ant = define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysis, self.info)
+           
 
         else:
             print("calc_rasr: using supplied rx pattern")
@@ -575,9 +468,12 @@ class RASR(RASRdata):
 
             # Slant range and Doppler
             sr = ghist.sr_spl(la_v, tv)
-            fdt0 = (
-                ghist.v_Dop_spl.ev(la_v.reshape((la_v.size, 1)), t_bc) * 2 / wl
-            )
+            if scansar:
+                # The center if the Doppler window is determined by the azimuth position of the target
+                fdt0 = ghist.v_Dop_spl.ev(la_v.reshape((la_v.size, 1)), t_in_b) * 2 / wl
+            else:
+                fdt0 = ghist.v_Dop_spl.ev(la_v.reshape((la_v.size, 1)), t_bc) * 2 / wl
+
             fd0[t_in_b_ind, :] = fdt0.flatten()
             famb = fdt0 + dfamb
             dop = ghist.v_Dop_spl(la_v, tv) * 2 / wl

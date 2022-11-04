@@ -926,24 +926,32 @@ class pattern:
 
         else:
             if self.type_a == "phased_array":
-                la = np.sum(np.abs(self.wa)) / self.Na * self.La
-                la_ = np.sum(np.abs(self.wa) ** 2) / self.Na * self.La
+                #la = np.sum(np.abs(self.wa)) / self.Na * self.La
+                #la_ = np.sum(np.abs(self.wa) ** 2) / self.Na * self.La
+                la = self.La
+                la_eff = np.sum((np.abs(self.wa)/np.abs(self.wa).max())**2) / self.Na
+                #la_eff = np.sum(np.abs(self.wa)) ** 2 /np.sum(np.abs(self.wa)**2) / self.Na
             elif self.type_a == "phased_spacedarray":
                 la = self.La * self.Na
-                la_ = la
+                la_eff = 1
             else:
                 la = self.La
-                la_ = la
+                la_eff = 1
             if self.type_e == "phased_array":
-                le = np.sum(np.abs(self.we)) / self.Ne * self.Le
-                le_ = np.sum(np.abs(self.we) ** 2) / self.Ne * self.Le
+                #le = np.sum(np.abs(self.we)) / self.Ne * self.Le
+                #le_ = np.sum(np.abs(self.we) ** 2) / self.Ne * self.Le
+                le = self.Le
+                # The product below is because the weighting has been previosly
+                # devided by Ne
+                le_eff = np.sum((np.abs(self.we)/np.abs(self.we).max())**2) / self.Ne
+                #le_eff = np.sum(np.abs(self.we)) ** 2 / np.sum(np.abs(self.we)**2) / self.Ne
             elif self.type_e == "phased_spacedarray":
                 le = self.Le * self.Ne
-                le_ = le
+                le_eff = 1
             else:
                 le = self.Le
-                le_ = le
-            self.a_eff = la ** 2 / la_ * le ** 2 / le_
+                le_eff = 1
+            self.a_eff = (la * le) * la_eff * le_eff
             self.g0 = np.sqrt(4 * np.pi * self.a_eff / (self.wavelength ** 2))
 
     def elevation(self, ang, field=True, use_ne=False, steer_rad=None):
@@ -1377,8 +1385,18 @@ if __name__ == '__main__':
                        La=10.0,
                        Le=1.0,
                        Nel_e=20,
-                       Nel_a=10)
+                       Nel_a=10,
+                       we = 0.5)
     pattern2 = pattern(5.4e9,
+                       type_a="phased_array",
+                       type_e="phased_array",
+                       element_pattern=None,
+                       La=10.0,
+                       Le=1.0,
+                       Nel_e=20,
+                       Nel_a=10,
+                       we = np.hanning(20)*0+1)
+    pattern3 = pattern(5.4e9,
                        type_a="phased_spacedarray",
                        type_e="element",
                        element_pattern=[pattern0, patternc, pattern0],
@@ -1388,7 +1406,7 @@ if __name__ == '__main__':
                        Nel_e=1,
                        Nel_a=3, wa=[0.7, 1, 0.7])
 
-    pattern3 = pattern(5.4e9,
+    pattern4 = pattern(5.4e9,
                        type_a="phased_spacedarray",
                        type_e="element",
                        element_pattern=pattern0,
@@ -1424,3 +1442,9 @@ if __name__ == '__main__':
     plt.figure()
     plt.plot(el, 10*np.log10(pattern3.elevation(np.radians(el), field=False)[0]))
     plt.grid(True)
+    pattern1.g0
+    pattern2.g0
+    utls.db(pattern1.a_eff / pattern2.a_eff)
+    np.sqrt(4 * np.pi *10 / (pattern1.wavelength ** 2))
+    np.sum(pattern2.we)
+    pattern1.wa
