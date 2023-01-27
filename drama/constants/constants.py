@@ -48,7 +48,7 @@ j4 = -0.00161e-3  # zonal coefficient
 j5 = -0.246e-6  # zonal coefficient
 
 # Sea water rel.dielectric constant
-epsilon_sw = np.complex(73, 18)
+epsilon_sw = complex(73, 18)
 # Water refractive index (approximate)
 n_w = 4.0 / 3.0
 # Impedance of vacuum [Ohm]

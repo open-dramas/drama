@@ -151,8 +151,8 @@ def timing_diagram(
     delta_r_duty = const.c / 2 * (duty_cycle / PRF)
     delta_r = delta_r_duty
     delta_r_unamb = const.c / 2 / PRF
-    rgwin_min = np.floor(sr_v.min() / delta_r_unamb.max()).astype(np.int)
-    rgwin_max = np.floor(sr_v.max() / delta_r_unamb.min()).astype(np.int)
+    rgwin_min = np.floor(sr_v.min() / delta_r_unamb.max()).astype(int)
+    rgwin_max = np.floor(sr_v.max() / delta_r_unamb.min()).astype(int)
     nwin = rgwin_max - rgwin_min + 1
     sr_win_start = delta_r_unamb * np.arange(rgwin_min, rgwin_max + 1).reshape(
         (nwin, 1)
@@ -176,7 +176,7 @@ def timing_diagram(
     # Nadir return
     sr_nadir = orbit_h
     nnadir = np.floor((sr_v.max() - sr_nadir) / delta_r_unamb.min() + 1).astype(
-        np.int
+        int
     )
     sr_nadir_start = sr_nadir + delta_r_unamb * np.arange(nnadir).reshape(
         (nnadir, 1)
@@ -387,7 +387,7 @@ def conf_to_timing(
         # Finds hypothetic maximum PRF (no blind ranges conflicts)
         PRF_max = const.c / 2 / sr_swth_width / (1 + 2 * duty_cycle)
         # range window
-        rgwin = np.ceil(2 * sr_near / const.c * PRF_max).astype(np.int)
+        rgwin = np.ceil(2 * sr_near / const.c * PRF_max).astype(int)
         # finds the compatible highest range window
         sr_min_win = np.inf
         while (rgwin > 0) & (sr_min_win > sr_near):
@@ -454,7 +454,7 @@ def timing_windows(
     PRF_valid = np.zeros_like(PRF_vec)
 
     # range window
-    rgwin = np.ceil(2 * sr_near / const.c * PRF_max).astype(np.int)
+    rgwin = np.ceil(2 * sr_near / const.c * PRF_max).astype(int)
 
     # finds the compatible PRF ranges for each listening window
     while rgwin >= 0:

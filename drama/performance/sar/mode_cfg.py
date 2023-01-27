@@ -53,7 +53,7 @@ class SARModeFromCfg(object):
             incs = incin
         else:
             incs = np.degrees(incin)
-        swaths = np.zeros_like(incs, dtype=np.int)
+        swaths = np.zeros_like(incs, dtype=int)
         swthiterator = range(self.prfs.size)
         if take_fisrt:
             swthiterator = reversed(swthiterator)
