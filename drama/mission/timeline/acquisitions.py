@@ -157,7 +157,7 @@ def timeline_compress(track, lat_ind_array, lon_ind_array, h_orb):
     # Dimensions of input, first dimension is orbit number
     dim_in = lon_ind_array.shape
     # Prepare output
-    res = np.empty(dim_in[1:], dtype=np.object)
+    res = np.empty(dim_in[1:], dtype=object)
     if len(dim_in) == 2:
         # Transpose the data
         lon_ind_t = lon_ind_array.transpose()

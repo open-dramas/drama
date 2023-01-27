@@ -554,8 +554,8 @@ class SingleSwath(keplerian.SingleOrbit):
         northing = np.reshape(northing1_, np.prod(np.size(northing1_)))
         slant = np.reshape(slant1_, np.prod(np.size(northing1_)))
         # Regular grid construction
-        Nlat = np.int(np.abs(lat_max - lat_min) / self.dlat) + 1
-        Nlon = np.int(np.abs(lon_max - lon_min) / self.dlon) + 1
+        Nlat = int(np.abs(lat_max - lat_min) / self.dlat) + 1
+        Nlon = int(np.abs(lon_max - lon_min) / self.dlon) + 1
         lat_i = np.linspace(lat_min, lat_max, Nlat)  # regularly spaced lat vector
         lon_i = np.linspace(lon_min, lon_max, Nlon)  # regularly spaced lon vector
         lon_i_asc, lat_i_asc = np.meshgrid(lon_i, lat_i)

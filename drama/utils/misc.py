@@ -365,13 +365,13 @@ def optimize_fftsize(values, max_prime=2):
     """
     # Force array type (if scalar was given)
     if np.isscalar(values):
-        values = np.array([values], dtype=np.int)
+        values = np.array([values], dtype=int)
 
     if max_prime == 2:
         good_values = nearest_power2(values)
         return good_values if len(good_values) > 1 else good_values[0]
 
-    good_values = np.array([], dtype=np.int)
+    good_values = np.array([], dtype=int)
     for value in values:
         best_value = value
         while np.max(factorize(best_value)) > max_prime:
@@ -426,7 +426,7 @@ def balance_elements(N, size):
     """
     # Counts
     count = np.round(N / size)
-    counts = count * np.ones(size, dtype=np.int)
+    counts = count * np.ones(size, dtype=int)
     diff = N - count * size
     counts[:diff] += 1
 

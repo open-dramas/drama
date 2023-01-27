@@ -488,7 +488,7 @@ class GeoHistory(object):
         if look.size == 1:
             # look_ind_0 = np.argmin(np.abs(look - self._la_vector))
             look_ind = (look - la0) / dla
-            look_ind_0 = np.floor(look_ind).astype(np.int)
+            look_ind_0 = np.floor(look_ind).astype(int)
             if look_ind_0 < 0:
                 look_ind_0 = 0
                 l0w = 1
@@ -512,7 +512,7 @@ class GeoHistory(object):
             _dla = self._la_vector[1] - self._la_vector[0]
             look_ind = (look - self._la_vector[0]) / _dla
             # look_ind = np.round((look - self._la_vector[0]) / _dla).astype(int)
-            look_ind_0 = np.floor(look_ind).astype(np.int)
+            look_ind_0 = np.floor(look_ind).astype(int)
             bad_ind0 = np.where(look_ind < 0)
             look_ind_0 = np.where(look_ind < 0, 0, look_ind_0)
             look_ind_1 = np.where(look_ind < 0, 0, look_ind_0 + 1)
@@ -593,8 +593,8 @@ class GeoHistory(object):
 
         """
         t_start = time.time()
-        ndops = np.int(np.ceil((dop_range[1] - dop_range[0]) / ddop))
-        nsrs = np.int(np.ceil((sr_range[1] - sr_range[0]) / dsr))
+        ndops = int(np.ceil((dop_range[1] - dop_range[0]) / ddop))
+        nsrs = int(np.ceil((sr_range[1] - sr_range[0]) / dsr))
         dops = np.linspace(dop_range[0], dop_range[1], num=ndops)
 
         td, sr = self.Doppler2sr(self._la_vector, dops, f0)

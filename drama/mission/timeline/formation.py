@@ -263,7 +263,7 @@ class FormationTimeline:
             self.events.dau[:] = dau
         events = self.events
         # Time vector
-        ntimes = np.int((events.t[-1] - events.t[0]) / dt)
+        ntimes = int((events.t[-1] - events.t[0]) / dt)
         self.t = events.t[0] + np.arange(ntimes) * dt
         self.dae = np.zeros(ntimes, dtype=float)
         self.domega = np.zeros(ntimes, dtype=float)
@@ -888,13 +888,13 @@ class FormationTimeline:
         """
         print("Initializing spectral shift LUT")
         # Ascending
-        self._asc_df_LUT = np.zeros(self._asc_kz_LUT.shape, dtype=np.float)
+        self._asc_df_LUT = np.zeros(self._asc_kz_LUT.shape, dtype=float)
         for i_inc in range(0, self._inc_LUT.size):
             self._asc_df_LUT[i_inc] = self.__get_df(
                 self._inc_LUT[i_inc], ascending=True, bistatic=bistatic, slope=slope,
             )
         # Descending
-        self._desc_df_LUT = np.zeros(self._asc_kz_LUT.shape, dtype=np.float)
+        self._desc_df_LUT = np.zeros(self._asc_kz_LUT.shape, dtype=float)
         for i_inc in range(0, self._inc_LUT.size):
             self._desc_df_LUT[i_inc] = self.__get_df(
                 self._inc_LUT[i_inc], ascending=False, bistatic=bistatic, slope=slope,
@@ -927,10 +927,10 @@ class FormationTimeline:
             inc_ind = np.where(inc_ind > 0, inc_ind, 0)
             inc_ind = (
                 np.where(inc_ind < self._inc_LUT.size, inc_ind, self._inc_LUT.size - 1,)
-            ).astype(np.int)
+            ).astype(int)
             try:
-                lat_ind = np.round(np.array(lat) + 90).astype(np.int)
-                day_ind = np.round(np.array(day)).astype(np.int)
+                lat_ind = np.round(np.array(lat) + 90).astype(int)
+                day_ind = np.round(np.array(day)).astype(int)
             except:
                 print("Somehow wrong dimensions to input params")
                 raise
@@ -983,7 +983,7 @@ class FormationTimeline:
         """
         print("Initializing dDoppler LUT")
         # Ascending
-        self._asc_dDop_LUT = np.zeros(self._asc_kz_LUT.shape, dtype=np.float)
+        self._asc_dDop_LUT = np.zeros(self._asc_kz_LUT.shape, dtype=float)
         for i_inc in range(0, self._inc_LUT.size):
             self._asc_dDop_LUT[i_inc] = self.__get_dDop(
                 self._inc_LUT[i_inc],
@@ -992,7 +992,7 @@ class FormationTimeline:
                 include_vertical=include_vertical,
             )
         # Descending
-        self._desc_dDop_LUT = np.zeros(self._asc_kz_LUT.shape, dtype=np.float)
+        self._desc_dDop_LUT = np.zeros(self._asc_kz_LUT.shape, dtype=float)
         for i_inc in range(0, self._inc_LUT.size):
             self._desc_dDop_LUT[i_inc] = self.__get_dDop(
                 self._inc_LUT[i_inc],
@@ -1028,10 +1028,10 @@ class FormationTimeline:
             inc_ind = np.where(inc_ind > 0, inc_ind, 0)
             inc_ind = (
                 np.where(inc_ind < self._inc_LUT.size, inc_ind, self._inc_LUT.size - 1,)
-            ).astype(np.int)
+            ).astype(int)
             try:
-                lat_ind = np.round(np.array(lat) + 90).astype(np.int)
-                day_ind = np.round(np.array(day)).astype(np.int)
+                lat_ind = np.round(np.array(lat) + 90).astype(int)
+                day_ind = np.round(np.array(day)).astype(int)
             except:
                 print("Somehow wrong dimensions to input params")
                 raise
@@ -1093,14 +1093,14 @@ class FormationTimeline:
         )
         # Ascending
         kz0 = self.__get_kz(self._inc_LUT[0], ascending=True)
-        self._asc_kz_LUT = np.zeros(self._inc_LUT.shape + kz0.shape, dtype=np.float)
+        self._asc_kz_LUT = np.zeros(self._inc_LUT.shape + kz0.shape, dtype=float)
         self._asc_kz_LUT[0] = kz0
         for i_inc in range(1, self._inc_LUT.size):
             self._asc_kz_LUT[i_inc] = self.__get_kz(
                 self._inc_LUT[i_inc], ascending=True
             )
         # Descending
-        self._desc_kz_LUT = np.zeros(self._inc_LUT.shape + kz0.shape, dtype=np.float)
+        self._desc_kz_LUT = np.zeros(self._inc_LUT.shape + kz0.shape, dtype=float)
         for i_inc in range(0, self._inc_LUT.size):
             self._desc_kz_LUT[i_inc] = self.__get_kz(
                 self._inc_LUT[i_inc], ascending=False
@@ -1133,10 +1133,10 @@ class FormationTimeline:
             inc_ind = np.where(inc_ind > 0, inc_ind, 0)
             inc_ind = (
                 np.where(inc_ind < self._inc_LUT.size, inc_ind, self._inc_LUT.size - 1,)
-            ).astype(np.int)
+            ).astype(int)
             try:
-                lat_ind = np.round(np.array(lat) + 90).astype(np.int)
-                day_ind = np.round(np.array(day)).astype(np.int)
+                lat_ind = np.round(np.array(lat) + 90).astype(int)
+                day_ind = np.round(np.array(day)).astype(int)
             except:
                 print("Somehow wrong dimensions to input params")
                 raise
@@ -1395,7 +1395,7 @@ class FormationTimeline:
             # plt.figure()
             _lat = np.array([lat]).flatten()
             for tlat in _lat:
-                line = im[np.int(tlat + 90), :]
+                line = im[int(tlat + 90), :]
                 plt.plot(self.t, line, label=("lat = %f" % tlat))
             pmin = -np.abs(line).max() if vmin is None else vmin
             pmax = np.abs(line).max() if vmax is None else vmax
