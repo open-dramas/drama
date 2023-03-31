@@ -1075,10 +1075,11 @@ class FormationTimeline:
         ) = self.__get_interpolated_geo(inc, ascending)
         # Equivalent geom approximation
         if LoS_mst is None:
-            LoS = None
+            kz = np.empty_like(dr_r)
+            kz[:] = np.nan
         else:
             LoS = (LoS_mst + LoS_slv) / 2
-        kz = 2 * np.pi / self.h_amb(dr_r, dr_n, dr_t, inc, LoS[:, np.newaxis, :])
+            kz = 2 * np.pi / self.h_amb(dr_r, dr_n, dr_t, inc, LoS[:, np.newaxis, :])
         return kz
 
     def _init_kz_LUT(self, inc_res_deg=1):
