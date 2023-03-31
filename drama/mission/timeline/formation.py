@@ -443,7 +443,6 @@ class FormationTimeline:
             # B_t = dr_n * LoS[:,0] / LoS[:,2]
             dr_t_coregistered = dr_n * np.tan(squint)
             B3d = np.zeros((dr_t_coregistered.shape) + (3,))
-            breakpoint()
             B3d[..., 1] = dr_r
             B3d[..., 2] = dr_n
             B3d[..., 0] = dr_t_coregistered
