@@ -833,9 +833,9 @@ def pt_get_intersection_ellipsoid(position, direction):
     return intercept_point
 
 
-def antenna_squinted_LoS(v_ver, r_ver, look_ang, squint_ang, right_looking=True):
+def antenna_squinted_los(v_ver, r_ver, look_ang, squint_ang, right_looking=True):
     """Find LoS vector given a satellite coordinate system, a number
-        of look angles, and a squint angle
+        of look angles, and a squint angle.
 
     Parameters
     ----------
@@ -859,29 +859,26 @@ def antenna_squinted_LoS(v_ver, r_ver, look_ang, squint_ang, right_looking=True)
         time samples, and N_l the number of look angles.
     """
     n_ver = np.cross(v_ver, r_ver)
+    # we assume that squint_ang has the same size as v_ver and r_ver
     Nv = v_ver.shape[0]
     Nla = look_ang.size
-    npts = 180
-    phi = np.linspace(0, np.pi / 2, npts).reshape((1, npts))
     if not right_looking:
-        phi = -phi
-    v_ver_ = np.array([0, 1, 0]).reshape((3, 1))
-    r_ver_ = np.array([0, 0, 1]).reshape((3, 1))
-    n_ver_ = np.array([1, 0, 0]).reshape((3, 1))
+        look_ang = -look_ang
+    # phi, psi = np.meshgrid(look_ang, squint_ang, sparse=True)
+    phi = look_ang
+    psi = squint_ang
+    v_ver_ = np.array([0, 1, 0]).reshape((3, 1, 1))
+    r_ver_ = np.array([0, 0, 1]).reshape((3, 1, 1))
+    n_ver_ = np.array([1, 0, 0]).reshape((3, 1, 1))
     # 3 x npts
-    LoS_ = v_ver_ * np.sin(squint_ang) + np.cos(squint_ang) * (
-        np.sin(phi) * n_ver_ - np.cos(phi) * r_ver_
-    )
-    la_ = np.arccos(np.cos(squint_ang) * np.cos(phi))
-    la2LoS = interpolate.interp1d(la_.flatten(), LoS_)
-    LoS_b = la2LoS(look_ang)
+    cos_psi = np.cos(psi)
+    LoS_ = v_ver_ * np.sin(psi) + n_ver_ * (cos_psi * np.sin(phi)) - r_ver_ * (cos_psi * np.cos(phi))
     LoS = (
-        v_ver.reshape((Nv, 1, 3)) * LoS_b[1, :].reshape((1, Nla, 1))
-        + r_ver.reshape((Nv, 1, 3)) * LoS_b[2, :].reshape((1, Nla, 1))
-        + n_ver.reshape((Nv, 1, 3)) * LoS_b[0, :].reshape((1, Nla, 1))
+        v_ver.reshape((Nv, 1, 3)) * LoS_[1, :].reshape((Nv, Nla, 1))
+        + r_ver.reshape((Nv, 1, 3)) * LoS_[2, :].reshape((Nv, Nla, 1))
+        + n_ver.reshape((Nv, 1, 3)) * LoS_[0, :].reshape((Nv, Nla, 1))
     )
     return LoS
-
 
 def create_LoS(
     position,
@@ -890,6 +887,7 @@ def create_LoS(
     squint_a=0,
     force_zero_Doppler=True,
     right_looking=True,
+    yaw=0,
 ):
     """Find the LoS vector corresponding to a certain position and velocity
         vector, taking into consideration the look angle and squint
@@ -939,16 +937,24 @@ def create_LoS(
     else:
         r_ver2 = r_ver
 
-    if ant_squint_rad != 0:
-        LoS = antenna_squinted_LoS(
-            v_ver, r_ver2, look_ang, ant_squint_rad, right_looking=right_looking
-        )
-    else:
+    if np.isclose(ant_squint_rad, 0).all():
         if not right_looking:
             look_ang = -look_ang
-        LoS = -np.cos(look_ang.reshape(1, Nla, 1)) * r_ver2.reshape(Nv, 1, 3) + np.sin(
-            look_ang.reshape(1, Nla, 1)
-        ) * n_ver.reshape(Nv, 1, 3)
+        look_ang = look_ang.reshape(1, Nla, 1)
+        yaw = np.atleast_1d(yaw)
+        if np.isclose(yaw, 0).all():
+            LoS = -np.cos(look_ang) * r_ver2.reshape(Nv, 1, 3) \
+                  + np.sin(look_ang) * n_ver.reshape(Nv, 1, 3)
+        else:
+            yaw = yaw[:, np.newaxis, np.newaxis] # prepare yaw for broadcasting
+            sin_look_ang = np.sin(look_ang)      # no need to compute it twice
+            LoS = - np.cos(look_ang) * r_ver2.reshape(Nv, 1, 3) \
+                  + np.cos(yaw) * sin_look_ang * n_ver.reshape(Nv, 1, 3) \
+                  + np.sin(yaw) * sin_look_ang * v_ver.reshape(Nv, 1, 3)
+    else:
+        LoS = antenna_squinted_los(
+            v_ver, r_ver2, look_ang, ant_squint_rad, right_looking=right_looking
+        )
     return LoS
 
 
