@@ -716,13 +716,15 @@ def eci_to_ecef(
     """
     eci = np.atleast_1d(eci)
     epoch = np.atleast_1d(epoch)
-    # r_z will have shape (N, 3, 3) and eci (3,) or (N, 3) so add a
     r_z = r_eci_to_ecef(epoch)
+    # express the rotation as a rotation matrix
+    r_z = r_z.as_matrix()
+    # r_z will have shape (N, 3, 3) and eci (3,) or (N, 3) so add a
     # singleton dimension to eci to allow broadcasting.
     return np.squeeze(r_z @ eci[..., np.newaxis])
 
 
-def r_eci_to_ecef(epoch: Union[datetime, Iterable[datetime]]) -> np.ndarray:
+def r_eci_to_ecef(epoch: Union[datetime, Iterable[datetime]]) -> R:
     # Convert the epoch to Greenwich apparent sidereal time.
     gm_st = Time(epoch).sidereal_time("apparent", "greenwich").radian
     # The angle is negated because R.from_euler() produces a rotation
@@ -730,7 +732,38 @@ def r_eci_to_ecef(epoch: Union[datetime, Iterable[datetime]]) -> np.ndarray:
     # the axes of the ECI frame we are interested in an alias
     # rotation.
     # See https://en.wikipedia.org/wiki/Rotation_matrix#Ambiguities
-    return R.from_euler("z", -gm_st, degrees=False).as_matrix()
+    return R.from_euler("z", -gm_st, degrees=False)
+
+
+def ecef_to_eci(
+    ecef: npt.ArrayLike, epoch: Union[datetime, Iterable[datetime]]
+) -> np.ndarray:
+    """Convert Earth-centered Earth-fixed coordinates to Earth-centered Inertial.
+
+    Parameters
+    ----------
+    ecef : npt.ArrayLike
+        Coordinates in ECEF. Accepts both a 1D (of shape (3,)) array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    epoch : Union(datetime, Iterable[datetime])
+        The epoch corresponding to each set of coordinates in UTC. Both date and time must be specified. The number of epochs must match the number of coordinates.
+
+    Returns
+    -------
+    np.ndarray
+        The input coordinates represented in the ECI frame.
+    """
+    ecef = np.atleast_1d(ecef)
+    epoch = np.atleast_1d(epoch)
+    r_z = r_ecef_to_eci(epoch)
+    # express the rotation as a rotation matrix
+    r_z = r_z.as_matrix()
+    # r_z will have shape (N, 3, 3) and eci (3,) or (N, 3) so add a
+    # singleton dimension to eci to allow broadcasting.
+    return np.squeeze(r_z @ ecef[..., np.newaxis])
+
+
+def r_ecef_to_eci(epoch: Union[datetime, Iterable[datetime]]) -> R:
+    return r_eci_to_ecef(epoch).inv()
 
 
 def pt_get_intersection_ellipsoid(position, direction):

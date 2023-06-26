@@ -92,6 +92,14 @@ class TestECEF(unittest.TestCase):
         expected_llh = np.array([-90, 0, -z - r_polar["wgs84"]])
         np.testing.assert_allclose(llh, expected_llh, rtol=1e-5)
 
+    def test_ecef_to_eci(self):
+        # Test values from Matlab documentation on ecef2eci
+        t0_utc = datetime(2019, 1, 4, 12)
+        ecef = np.array([-5762640, -1682738, 3156028])
+        expected_eci = np.array([-3.0096805185984354, 5.194367153197111, 3.156028]) * 1e6
+        eci = d_geo.ecef_to_eci(ecef, t0_utc)
+        np.testing.assert_allclose(eci, expected_eci, rtol=1E-3)
+
 
 if __name__ == "__main__":
     unittest.main()
