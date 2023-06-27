@@ -798,6 +798,34 @@ def find_tangent_normal_basis(r, w):
     return (np.squeeze(t), np.squeeze(v), np.squeeze(n))
 
 
+def ec_to_tangent_normal(r_ec, rs, w):
+    """Convert a vector in an Earth-centred frame to a tangent normal frame defined by the position vector on the surface and the wavevector.
+
+    Refer to the documentation of `find_tangent_normal_basis` for the definition of the tangent-normal frame.
+
+    Parameters
+    ----------
+    r_ec : npt.ArrayLike
+        The position vector in an Earth-centred frame. Accepts both a 1D (of shape (3,)) array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+
+    rs : npt.ArrayLike
+        The position vector of the point on the surface. Accepts both a 1D (of shape (3,)) array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    w : npt.ArrayLike
+        The wavevector. Accepts both a 1D (of shape (3,)) array representing a wavevector and a 2D (N by 3) array of N wavevectors.
+
+    Returns
+    -------
+    npt.ArrayLike
+        Return r_ec converted to the tangent-normal frame
+    """
+    r_tn = np.zeros_like(r_ec)
+    t, v, n = find_tangent_normal_basis(rs, w)
+    r_tn[..., 0] = np.sum(r_ec * n, axis=-1)
+    r_tn[..., 1] = np.sum(r_ec * t, axis=-1)
+    r_tn[..., 2] = np.sum(r_ec * v, axis=-1)
+    return r_tn
+
+
 def pt_get_intersection_ellipsoid(position, direction):
     """Calculate intercept point of antenna look direction with ellipsoid.
 
