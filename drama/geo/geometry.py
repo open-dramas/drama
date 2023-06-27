@@ -766,6 +766,38 @@ def r_ecef_to_eci(epoch: Union[datetime, Iterable[datetime]]) -> R:
     return r_eci_to_ecef(epoch).inv()
 
 
+def find_tangent_normal_basis(r, w):
+    """Find the tanget-normal vector basis given the position vector r [m], and the wave number vector w.
+
+    The tangent normal basis is defined by the tangent plane to the point r on the WGS-84 ellipsoid and the normal vector to it. The function returns the basis vectors t⃗, v⃗ and n⃗ that define the tangent normal frame. t⃗ is in the direction of w projected on the tangent plane at r, v⃗ is on the tangent plane perpendicular to t⃗ and n⃗ is the unit normal vector of the plane.
+
+    Parameters
+    ----------
+    r :npt.ArrayLike
+        The position vector. Accepts both a 1D (of shape (3,)) array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    w : npt.ArrayLike
+        The wavevector. Accepts both a 1D (of shape (3,)) array representing a wavevector and a 2D (N by 3) array of N wavevectors.
+
+    Returns
+    -------
+    Tuple
+        Return the three basis vectors that make up the tangent-normal basis. The first basis is t, the second is v, and the third is n.
+    """
+    r = np.atleast_1d(r)
+    w = np.atleast_1d(w)
+    x, y, z = r[..., 0], r[..., 1], r[..., 2]
+    a_wgs84_sq = const.r_equatorial["wgs84"] ** 2
+    b_wgs84_sq = const.r_polar["wgs84"] ** 2
+    n = 2 * np.column_stack((x / a_wgs84_sq, y / a_wgs84_sq, z / b_wgs84_sq))
+    n = n / np.linalg.norm(n, axis=-1, keepdims=True)
+    # project vector w on the tangent plane with normal n
+    t = w - np.sum(w * n, axis=-1, keepdims=True) * n
+    t = t / np.linalg.norm(t, axis=-1, keepdims=True)
+    # complete the right handed set
+    v = np.cross(n, t)
+    return (np.squeeze(t), np.squeeze(v), np.squeeze(n))
+
+
 def pt_get_intersection_ellipsoid(position, direction):
     """Calculate intercept point of antenna look direction with ellipsoid.
 

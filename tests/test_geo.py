@@ -96,9 +96,60 @@ class TestECEF(unittest.TestCase):
         # Test values from Matlab documentation on ecef2eci
         t0_utc = datetime(2019, 1, 4, 12)
         ecef = np.array([-5762640, -1682738, 3156028])
-        expected_eci = np.array([-3.0096805185984354, 5.194367153197111, 3.156028]) * 1e6
+        expected_eci = (
+            np.array([-3.0096805185984354, 5.194367153197111, 3.156028]) * 1e6
+        )
         eci = d_geo.ecef_to_eci(ecef, t0_utc)
-        np.testing.assert_allclose(eci, expected_eci, rtol=1E-3)
+        np.testing.assert_allclose(eci, expected_eci, rtol=1e-3)
+
+
+class TestTangentNormalConversion(unittest.TestCase):
+    def test_find_tangent_normal_basis(self):
+        r = np.array([-993382.7506101627, -763509.8241467009, -6.232900768555447e6])
+        w = np.array([-0.2447238746586203, -0.18376316149629157, 0.9520196036053877])
+        expected_t = np.array([-0.78180129, -0.59198796, 0.19579835])
+        expected_v = np.array([-0.60389191, 0.79706503, -0.00138188])
+        expected_n = np.array([-0.15524596, -0.1193214, -0.9806432])
+        t, v, n = d_geo.find_tangent_normal_basis(r, w)
+        np.testing.assert_allclose(t, expected_t, atol=1e-8)
+        np.testing.assert_allclose(v, expected_v, atol=1e-8)
+        np.testing.assert_allclose(n, expected_n, atol=1e-8)
+
+    def test_broadcasting(self):
+        r = np.array(
+            [
+                [-993382.7506101627, -763509.8241467009, -6.232900768555447e6],
+                [-1.0060022130299454e6, -773261.2421226028, -6.229695366323533e6],
+            ]
+        )
+        w = np.array(
+            [
+                [-0.2447238746586203, -0.18376316149629157, 0.9520196036053877],
+                [-0.4825923595120959, 0.13440317039210423, 0.8654712024839988],
+            ]
+        )
+        expected_t = np.array(
+            [
+                [-0.78180129, -0.59198796, 0.19579835],
+                [-0.98657639, 0.06359028, 0.15041043],
+            ]
+        )
+        expected_v = np.array(
+            [
+                [-0.60389191, 0.79706503, -0.00138188],
+                [0.04415105, 0.99063241, -0.12922114],
+            ]
+        )
+        expected_n = np.array(
+            [
+                [-0.15524596, -0.1193214, -0.9806432],
+                [-0.15721866, -0.12084575, -0.98014213],
+            ]
+        )
+        t, v, n = d_geo.find_tangent_normal_basis(r, w)
+        np.testing.assert_allclose(t, expected_t, atol=1e-8)
+        np.testing.assert_allclose(v, expected_v, atol=1e-8)
+        np.testing.assert_allclose(n, expected_n, atol=1e-8)
 
 
 if __name__ == "__main__":
