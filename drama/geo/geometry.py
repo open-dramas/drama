@@ -291,7 +291,7 @@ class QuickRadarGeometry(object):
         v_orb = orbit_to_vel(
             self.h_orb, r_planet=self.r_planet, m_planet=self.gm_planet
         )
-        b = v_orb ** 2 * r_track / (self.r_planet + self.h_orb)
+        b = v_orb**2 * r_track / (self.r_planet + self.h_orb)
         # Calculate Ground Range and Slant Range
         gr = self.r_planet * delta_theta
         sr = np.sqrt(
@@ -482,7 +482,7 @@ def sr_to_geo(slant_range, orbit_alt, r_planet=const.r_earth, m_planet=const.m_e
     delta_theta = theta_i - theta_l
     r_track = np.cos(delta_theta) * r_planet
     v_orb = orbit_to_vel(orbit_alt, r_planet=r_planet, m_planet=m_planet)
-    b = v_orb ** 2 * r_track / (r_planet + orbit_alt)
+    b = v_orb**2 * r_track / (r_planet + orbit_alt)
 
     # Calculate Ground Range and Slant Range
     gr = r_planet * delta_theta
@@ -614,9 +614,9 @@ def geodetic_to_ecef(geodetic):
 
     a = const.r_equatorial["wgs84"]
     b = const.r_polar["wgs84"]
-    e = np.sqrt((a ** 2 - b ** 2) / (a ** 2))
+    e = np.sqrt((a**2 - b**2) / (a**2))
     # Radius of curvature [m]
-    N = a / np.sqrt(1 - (e ** 2) * (np.sin(np.radians(geodetic[:, 0]))) ** 2)
+    N = a / np.sqrt(1 - (e**2) * (np.sin(np.radians(geodetic[:, 0]))) ** 2)
 
     X = (
         (N + geodetic[:, 2])
@@ -628,7 +628,7 @@ def geodetic_to_ecef(geodetic):
         * np.cos(np.radians(geodetic[:, 0]))
         * np.sin(np.radians(geodetic[:, 1]))
     )
-    Z = ((b ** 2) / (a ** 2) * N + geodetic[:, 2]) * np.sin(np.radians(geodetic[:, 0]))
+    Z = ((b**2) / (a**2) * N + geodetic[:, 2]) * np.sin(np.radians(geodetic[:, 0]))
 
     new_coord0 = np.vstack((X[np.newaxis, :], Y[np.newaxis, :], Z[np.newaxis, :]))
     # convert  eci to ecef
@@ -673,19 +673,19 @@ def ecef_to_geodetic(ecef: npt.ArrayLike) -> np.ndarray:
     a = const.r_equatorial["wgs84"]
     b = const.r_polar["wgs84"]
 
-    e = np.sqrt((a ** 2 - b ** 2) / a ** 2)
-    e_prime = np.sqrt((a ** 2 - b ** 2) / b ** 2)
+    e = np.sqrt((a**2 - b**2) / a**2)
+    e_prime = np.sqrt((a**2 - b**2) / b**2)
 
-    p = np.sqrt(x ** 2 + y ** 2)
+    p = np.sqrt(x**2 + y**2)
     theta = np.arctan2(z * a, p * b)
 
     lon = np.arctan2(y, x)
     lat = np.arctan2(
-            z + ((e_prime ** 2) * b * (np.sin(theta)) ** 3),
-            p - ((e ** 2) * a * (np.cos(theta) ** 3)),
-        )
+        z + ((e_prime**2) * b * (np.sin(theta)) ** 3),
+        p - ((e**2) * a * (np.cos(theta) ** 3)),
+    )
 
-    N = a / np.sqrt(1 - (e ** 2) * (np.sin(lat) ** 2))
+    N = a / np.sqrt(1 - (e**2) * (np.sin(lat) ** 2))
     alt = np.empty_like(lon)
     alt = p / np.cos(lat) - N
 
@@ -851,7 +851,7 @@ def pt_get_intersection_ellipsoid(position, direction):
 
     # Check if solution of quadratic equation is real. Print informational
     # message if there would be one or many complex results.
-    radicand = bf ** 2 - 4.0 * af * cf
+    radicand = bf**2 - 4.0 * af * cf
     index_0 = np.where(radicand < 0.0)
     if radicand[index_0].size > 0:
         raise ValueError(
@@ -937,13 +937,18 @@ def antenna_squinted_los(v_ver, r_ver, look_ang, squint_ang, right_looking=True)
     n_ver_ = np.array([1, 0, 0]).reshape((3, 1, 1))
     # 3 x npts
     cos_psi = np.cos(psi)
-    LoS_ = v_ver_ * np.sin(psi) + n_ver_ * (cos_psi * np.sin(phi)) - r_ver_ * (cos_psi * np.cos(phi))
+    LoS_ = (
+        v_ver_ * np.sin(psi)
+        + n_ver_ * (cos_psi * np.sin(phi))
+        - r_ver_ * (cos_psi * np.cos(phi))
+    )
     LoS = (
         v_ver.reshape((Nv, 1, 3)) * LoS_[1, :].reshape((Nv, Nla, 1))
         + r_ver.reshape((Nv, 1, 3)) * LoS_[2, :].reshape((Nv, Nla, 1))
         + n_ver.reshape((Nv, 1, 3)) * LoS_[0, :].reshape((Nv, Nla, 1))
     )
     return LoS
+
 
 def create_LoS(
     position,
@@ -1008,14 +1013,17 @@ def create_LoS(
         look_ang = look_ang.reshape(1, Nla, 1)
         yaw = np.atleast_1d(yaw)
         if np.isclose(yaw, 0).all():
-            LoS = -np.cos(look_ang) * r_ver2.reshape(Nv, 1, 3) \
-                  + np.sin(look_ang) * n_ver.reshape(Nv, 1, 3)
+            LoS = -np.cos(look_ang) * r_ver2.reshape(Nv, 1, 3) + np.sin(
+                look_ang
+            ) * n_ver.reshape(Nv, 1, 3)
         else:
-            yaw = yaw[:, np.newaxis, np.newaxis] # prepare yaw for broadcasting
-            sin_look_ang = np.sin(look_ang)      # no need to compute it twice
-            LoS = - np.cos(look_ang) * r_ver2.reshape(Nv, 1, 3) \
-                  + np.cos(yaw) * sin_look_ang * n_ver.reshape(Nv, 1, 3) \
-                  + np.sin(yaw) * sin_look_ang * v_ver.reshape(Nv, 1, 3)
+            yaw = yaw[:, np.newaxis, np.newaxis]  # prepare yaw for broadcasting
+            sin_look_ang = np.sin(look_ang)  # no need to compute it twice
+            LoS = (
+                -np.cos(look_ang) * r_ver2.reshape(Nv, 1, 3)
+                + np.cos(yaw) * sin_look_ang * n_ver.reshape(Nv, 1, 3)
+                + np.sin(yaw) * sin_look_ang * v_ver.reshape(Nv, 1, 3)
+            )
     else:
         LoS = antenna_squinted_los(
             v_ver, r_ver2, look_ang, ant_squint_rad, right_looking=right_looking
@@ -1141,9 +1149,9 @@ def companion_pointing(swpts, r_ecef, v_ecef, tilt=0):
     tmp = np.einsum("ijk,ikl->ijl", rot_rant2ant, sat2rant)
     rot_sat = np.einsum("ijk,ikl->ijl", np.linalg.inv(sat2rant), tmp)
     # PDL 2022/01/04 removed following three lines
-    #tmp = np.einsum("ijk,ikl->ijl", rot_xyz_sat, sat2ecef)
+    # tmp = np.einsum("ijk,ikl->ijl", rot_xyz_sat, sat2ecef)
     # ecef2sat \cdot ant2ecef \cdot ecef2zd \cdot sat2ecef
-    #rot_sat = np.einsum("ijk,ikl->ijl", np.linalg.inv(sat2ecef), tmp)
+    # rot_sat = np.einsum("ijk,ikl->ijl", np.linalg.inv(sat2ecef), tmp)
     #    for u_ind in np.arange(0, r_m.shape[0], 100):
     #        LOS_m =
     rxyz = np.zeros((Npts, 3))
