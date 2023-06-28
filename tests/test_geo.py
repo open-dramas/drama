@@ -3,6 +3,7 @@ from datetime import datetime
 
 import numpy as np
 from astropy.time import Time
+import scipy.constants as sp_constants
 
 import drama.geo.geometry as d_geo
 from drama.constants import r_polar, r_equatorial
@@ -150,6 +151,24 @@ class TestTangentNormalConversion(unittest.TestCase):
         np.testing.assert_allclose(t, expected_t, atol=1e-8)
         np.testing.assert_allclose(v, expected_v, atol=1e-8)
         np.testing.assert_allclose(n, expected_n, atol=1e-8)
+
+
+class TestTemporalAndSpectralShift(unittest.TestCase):
+    def test_with_vectors(self):
+        r_s1 = np.array([7.061499706109255e6, -383721.9098312183, 2026.019742999808])
+        r_h1 = np.array([7.052907109477044e6, -384199.7730604316, -347871.2026890115])
+        r_h2 = np.array([7.053051718818049e6, -384207.66154170793, -347878.3378482498])
+        v_s1 = np.array([-2.6026908011483556, -4.674117845586608, 7580.507319191023])
+        v_h1 = np.array([373.3230562034925, 0.16532665268261507, 7571.26158559659])
+        r_p = np.array([6.357623970960754e6, 8217.480989297153, 2026.0197429997497])
+        k0 = 2 * np.pi * 5.405e9 / sp_constants.c
+        expected_delta_t_delta_k = np.array(
+            [-0.0014226157295881882, 0.006754767828725657]
+        )
+        delta_t_delta_k = d_geo.temporal_and_spectral_shift(
+            r_s1, r_s1, r_h1, r_h2, r_p, v_s1, v_h1, k0
+        )
+        np.testing.assert_allclose(delta_t_delta_k, expected_delta_t_delta_k)
 
 
 if __name__ == "__main__":

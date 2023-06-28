@@ -826,6 +826,80 @@ def ec_to_tangent_normal(r_ec, rs, w):
     return r_tn
 
 
+def unit_v(r):
+    return r / np.linalg.norm(r, axis=-1, keepdims=True)
+
+
+def temporal_and_spectral_shift(r_t1, r_t2, r_r1, r_r2, r_p, v_t1, v_r1, k0):
+    """Compute the temporal and spectral shift of two acquisitions.
+
+    The two acquisitions of a resolution cell located at `r_p` are done by two
+    transmitters with position vectors `r_t1` and `r_t2` and two receivers `r_r1` and
+    `r_r2`. This operation spectrally aligns the ground-projected wavenumber region of
+    support of two SAR sensors and finds the temporal shift and wavenumber shift
+    required to align the regions of support. All vectors should be given in the local
+    tangent-normal frame at `r_p`. It is assumed that the first component of the vectors
+    is normal to the tangent plane, the second is on the tangent plane along the range
+    direction and the third is on the tangent plane perpendicular to the other two basis
+    directions.
+
+    Parameters
+    ----------
+    r_t1 : npt.ArrayLike
+        The position vector of the first transmitter. Accepts both a 1D (of shape (3,))
+        array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    r_t2 : npt.ArrayLike
+        The position vector of the second transmitter. Accepts both a 1D (of shape (3,))
+        array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    r_r1 : npt.ArrayLike
+        The position vector of the first reciever. Accepts both a 1D (of shape (3,))
+        array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    r_r2 : npt.ArrayLike
+        The position vector of the second reciever. Accepts both a 1D (of shape (3,))
+        array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    r_p : npt.ArrayLike
+        The position vector of the resolution cell. Accepts both a 1D (of shape (3,))
+        array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    v_t1 : npt.ArrayLike
+        The velocity vector of the first transmitter. Accepts both a 1D (of shape (3,))
+        array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    v_r1 : npt.ArrayLike
+        The velocity vector of the first reciever. Accepts both a 1D (of shape (3,))
+        array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    k0: float
+        The angular wavenumber of the carrier signal.
+
+    Returns
+    -------
+    npt.ArrayLike
+        Return an N by 2 array where the first element is the temporal shift [s] and the second the spectral shift [rad/m].
+    """
+    r_t1_p = -r_t1 + r_p
+    r_r1_p = -r_r1 + r_p
+    norm_l_t1 = np.linalg.norm(r_t1_p, axis=-1, keepdims=True)
+    norm_l_r1 = np.linalg.norm(r_r1_p, axis=-1, keepdims=True)
+    l_t1 = r_t1_p / norm_l_t1
+    l_r1 = r_r1_p / norm_l_r1
+    l_t2 = unit_v(-r_t2 + r_p)
+    l_r2 = unit_v(-r_r2 + r_p)
+    delta_l_t = l_t2 - l_t1
+    delta_l_r = l_r2 - l_r1
+    l_dot_t = (-v_t1 + np.sum(l_t1 * v_t1, axis=-1, keepdims=True) * l_t1) / norm_l_t1
+    l_dot_r = (-v_r1 + np.sum(l_r1 * v_r1, axis=-1, keepdims=True) * l_r1) / norm_l_r1
+    l_dot_total = l_dot_t + l_dot_r
+    delta_l_total = delta_l_t + delta_l_r
+    l_total = l_t1 + l_r1 + delta_l_total
+    # For each resolution cell, at a given time, line of sight and
+    # formation we have 2 by 2 matrix
+    out_shape = np.broadcast_shapes(r_p.shape[0:-1], r_r2.shape[0:-1]) + (2, 2)
+    A = np.zeros(out_shape)
+    A[..., 0] = k0 * l_dot_total[..., 1:3]
+    A[..., 1] = l_total[..., 1:3]
+    b = -k0 * delta_l_total[..., 1:3]
+    delta_t_delta_k = np.linalg.solve(A, b)
+    return delta_t_delta_k
+
+
 def pt_get_intersection_ellipsoid(position, direction):
     """Calculate intercept point of antenna look direction with ellipsoid.
 
