@@ -7,6 +7,7 @@ import numpy as np
 
 from drama import constants
 from drama.orbits.orbital_drifts import nodal_regression, omega_per_dot
+from drama.geo.geometry import unit_v
 
 
 RelOrbit = namedtuple("RelOrbit", ["mean_anomaly", "u", "dr_r", "dr_t", "dr_n"])
@@ -221,9 +222,16 @@ def find_LVLH_basis(r, v):
     tuple
         The three basis vectors of the LVLH frame in order (i, j, k).
     """
-    i = r / np.linalg.norm(r, axis=-1)[..., np.newaxis]
-    k = np.cross(r, v)
-    k /= np.linalg.norm(k, axis=-1)[..., np.newaxis]
-    j = np.cross(k, i)
-    j /= np.linalg.norm(j, axis=-1)[..., np.newaxis]
+    # This is the proper definition but we use the basis defined by
+    # the radial and velocity directions in SingleSwath so let's do
+    # the same here for consistency.
+    # i = r / np.linalg.norm(r, axis=-1, keepdims=True)
+    # k = -np.cross(r, v)
+    # k /= np.linalg.norm(k, axis=-1, keepdims=True)
+    # j = np.cross(k, i)
+    # j /= np.linalg.norm(j, axis=-1, keepdims=True)
+    i = unit_v(r)
+    j = unit_v(v)
+    k = unit_v(np.cross(j, i))
+    i = unit_v(np.cross(k, j))
     return (i, j, k)
