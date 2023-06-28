@@ -719,8 +719,12 @@ def eci_to_ecef(
     r_z = r_eci_to_ecef(epoch)
     # express the rotation as a rotation matrix
     r_z = r_z.as_matrix()
-    # r_z will have shape (N, 3, 3) and eci (3,) or (N, 3) so add a
-    # singleton dimension to eci to allow broadcasting.
+    # r_z will have shape (N, 3, 3) and eci (3,) or (N, 3) or (N, f, 3) for f number of
+    # formations so add a singleton dimension to eci to allow broadcasting. If eci has 3
+    # dimensions because of different formations, we need to add a singleton dimension
+    # to broadcast the rotation matrix over them.
+    if eci.ndim == 3:
+        r_z = r_z[:, np.newaxis, ...]
     return np.squeeze(r_z @ eci[..., np.newaxis])
 
 
