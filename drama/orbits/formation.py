@@ -196,7 +196,7 @@ def chief_to_deputy(r_c, v_c, delta_r):
     Q_LVLH_to_EC = np.stack((i, j, k), axis=-1)
     # multiply the DCM for each value of r_c and v_c with each value of Δr to
     # convert Δr to the same inertial frame as r_c and v_c.
-    delta_r_EC = np.einsum("ijk, ik -> ij", Q_LVLH_to_EC, delta_r)
+    delta_r_EC = np.einsum("i...jk, i...k -> i...j", Q_LVLH_to_EC, delta_r)
     return r_c + delta_r_EC
 
 
