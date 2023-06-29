@@ -5,9 +5,9 @@ import math
 
 import numpy as np
 
+import drama.geo.geometry as d_geo
 from drama import constants
 from drama.orbits.orbital_drifts import nodal_regression, omega_per_dot
-from drama.geo.geometry import unit_v
 
 
 RelOrbit = namedtuple("RelOrbit", ["mean_anomaly", "u", "dr_r", "dr_t", "dr_n"])
@@ -230,8 +230,8 @@ def find_LVLH_basis(r, v):
     # k /= np.linalg.norm(k, axis=-1, keepdims=True)
     # j = np.cross(k, i)
     # j /= np.linalg.norm(j, axis=-1, keepdims=True)
-    i = unit_v(r)
-    j = unit_v(v)
-    k = unit_v(np.cross(j, i))
-    i = unit_v(np.cross(k, j))
+    i = d_geo.unit_v(r)
+    j = d_geo.unit_v(v)
+    k = d_geo.unit_v(np.cross(j, i))
+    i = d_geo.unit_v(np.cross(k, j))
     return (i, j, k)
