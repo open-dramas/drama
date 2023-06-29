@@ -5,11 +5,15 @@ from datetime import datetime
 
 import numpy as np
 import numpy.typing as npt
+import scipy.constants as sp_constants
 from scipy import interpolate
+from scipy.interpolate import CubicSpline
 from scipy.spatial.transform import Rotation as R
 from astropy.time import Time
 
 import drama.utils.gohlke_transf as trans
+import drama.orbits.formation as d_formation
+import drama.orbits.two_body as d_two_body
 from drama import constants as const
 from drama.orbits import orbit_to_vel
 from drama.utils.coord_trans import rot_z, rot_z_prime
@@ -792,7 +796,10 @@ def find_tangent_normal_basis(r, w):
     x, y, z = r[..., 0], r[..., 1], r[..., 2]
     a_wgs84_sq = const.r_equatorial["wgs84"] ** 2
     b_wgs84_sq = const.r_polar["wgs84"] ** 2
-    n = 2 * np.column_stack((x / a_wgs84_sq, y / a_wgs84_sq, z / b_wgs84_sq))
+    if x.ndim == 1:
+        n = 2 * np.column_stack((x / a_wgs84_sq, y / a_wgs84_sq, z / b_wgs84_sq))
+    else:
+        n = 2 * np.dstack((x / a_wgs84_sq, y / a_wgs84_sq, z / b_wgs84_sq))
     n = n / np.linalg.norm(n, axis=-1, keepdims=True)
     # project vector w on the tangent plane with normal n
     t = w - np.sum(w * n, axis=-1, keepdims=True) * n
@@ -902,6 +909,50 @@ def temporal_and_spectral_shift(r_t1, r_t2, r_r1, r_r2, r_p, v_t1, v_r1, k0):
     b = -k0 * delta_l_total[..., 1:3]
     delta_t_delta_k = np.linalg.solve(A, b)
     return delta_t_delta_k
+
+
+def sensitivity(
+    r_t1, r_r1, r_r2, v_t1, v_r1, r_p, delta_t_delta_k, time, f_c, b_perp=False
+):
+    delta_t, delta_k = delta_t_delta_k[..., 0], delta_t_delta_k[..., 1]
+    sp1 = compute_support(r_t1, r_r1, r_p, f_c)
+    r_t1_p = -r_t1 + r_p
+    r_r1_p = -r_r1 + r_p
+    r_bi = unit_v(r_t1_p) + unit_v(r_r1_p)
+    doppler_direction = -v_t1 / np.linalg.norm(
+        r_t1_p, axis=-1, keepdims=True
+    ) - v_r1 / np.linalg.norm(r_r1_p, axis=-1, keepdims=True)
+    zeta = np.cross(r_bi, doppler_direction)
+    zeta = unit_v(zeta)
+    _, _, e_z = find_tangent_normal_basis(r_p, unit_v(r_r1_p))
+    # Now we recalculate the position of the TX and the second receiver at the temporal
+    # lag
+    time_vec_shifted = time + delta_t
+    spl = CubicSpline(time, r_t1, extrapolate=True)
+    r_t1_shift = spl(time_vec_shifted)
+    spl = CubicSpline(time, r_r2, extrapolate=True)
+    r_r2_shift = spl(time_vec_shifted)
+    delta_k = delta_t_delta_k[..., 1]
+    f_shift = delta_k * sp_constants.c / (2 * np.pi)
+    fr = f_c + f_shift
+    sp2 = compute_support(r_t1_shift, r_r2_shift, r_p, fr[..., np.newaxis])
+    delta_sp = sp1 - sp2
+    # why is there not a nice way to take the dot product between rows of arrays in
+    # numpy?
+    sensitivity = np.sum(delta_sp * zeta, axis=-1) / (np.sum(zeta * e_z, axis=-1))
+    if b_perp:
+        delta_r = r_r2_shift - r_r1
+        b_perp = np.sum(delta_r * zeta, axis=-1)
+        res = np.stack((sensitivity, b_perp), axis=-1)
+    else:
+        res = sensitivity
+    return res
+
+
+def compute_support(r_c, r_d, r_p, fr):
+    r_bi = unit_v(-r_c + r_p) + unit_v(-r_d + r_p)
+    spectral_support = 2 * np.pi / sp_constants.c * fr * r_bi
+    return spectral_support
 
 
 def pt_get_intersection_ellipsoid(position, direction):
