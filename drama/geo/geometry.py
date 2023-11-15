@@ -1261,7 +1261,7 @@ def companion_pointing(swpts, r_ecef, v_ecef, tilt=0):
     LoS_s = (
         LoS_s_near.reshape((Npts, 1, 3)) * (1 - w) + LoS_s_far.reshape((Npts, 1, 3)) * w
     )
-    swpts_s = pt_get_intersection_ellipsoid(r_ecef, LoS_s)
+    # swpts_s = pt_get_intersection_ellipsoid(r_ecef, LoS_s)
     # This is to define a reference frame with respect to a zero-Doppler
     # aligned but elevation-tilted antenna. This is useful as one would typically
     # mount the antenna tilted and then rotate the companion satellite
@@ -1295,7 +1295,7 @@ def companion_pointing(swpts, r_ecef, v_ecef, tilt=0):
     # rot_xyz_sat =  np.einsum("ijk,ikl->ijl", ant2ecef, np.linalg.inv(rant2ecef))
     # PLD 2022/01/03 inverting this, since it seems wrong
     # ecef2zd \ cdot ant2ecef =  ant2zd
-    ant2rant = np.einsum("ijk,ikl->ijl", np.linalg.inv(rant2ecef), ant2ecef)
+    # ant2rant = np.einsum("ijk,ikl->ijl", np.linalg.inv(rant2ecef), ant2ecef)
     # Required rotation of satellite in satellite coordinates
     # rot_sat = sat2rant^-1 \cdot rot_rant2ant \cdot sat2rant
     # ant2zd \cdot sat2ecef
