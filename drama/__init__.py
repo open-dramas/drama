@@ -5,12 +5,12 @@ DRAMA Documentation (:mod:`drama`)
 
 .. currentmodule:: DRAMA
 
-DRAMA: **D**\elft **RA**\dar **M**\odeling and **P**\erformance **A**\ nalysis
+DRAMA: Delft RAdar Modeling and Performance Analysis
 """
-import pkg_resources
+from importlib.metadata import version
 
 try:
-    __version__ = pkg_resources.get_distribution("drama").version
+    __version__ = version("drama")
 except Exception:
     # Local copy or not installed with setuptools.
     # Disable minimum version checks on downstream libraries.
