@@ -111,18 +111,18 @@ def basic_orbit_param(
 
     if doPlot:
         # Start Plotting
-        plt.figure()
+        fig, ax = plt.subplots()
         X = repeat_cycle_array[tmp]
         Y = h_sat[tmp] / 1000.0
         Z = repeat_number_array[tmp]
-        plt.plot(X, Y, "+")
-        plt.xlabel("Repeat Cycle [days]")
-        plt.ylabel("Orbital Height [km]")
-        plt.ylim([hmin / 1000.0, hmax / 1000.0])
-        plt.xlim([min(repeat_cycle) - 1, max(repeat_cycle) + 1])
-        plt.grid(b=True, which="both", color="0.65", linestyle="-")
+        ax.plot(X, Y, "+")
+        ax.set_xlabel("Repeat Cycle [days]")
+        ax.set_ylabel("Orbital Height [km]")
+        ax.set_ylim([hmin / 1000.0, hmax / 1000.0])
+        ax.set_xlim([min(repeat_cycle) - 1, max(repeat_cycle) + 1])
+        ax.grid(True, which="both", color="0.65", linestyle="-")
 
-        for i in range(0, len(Z)):
-            plt.text(X[i], Y[i], str(int(Z[i])), color="red", fontsize=12)
+        for i, z in enumerate(Z):
+            ax.text(X[i], Y[i], str(int(z)), color="red", fontsize=12)
         plt.show()
     return out
