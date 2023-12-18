@@ -398,7 +398,7 @@ class FormationTimeline:
             )
             return (rel_orbs_d, rel_orbs_a)
 
-    def xbaseline(self, dr_r, dr_n, dr_t, incident=None, LoS=None, right_looking=True):
+    def xbaseline(self, dr_r, dr_n, dr_t, incident=None, los=None, right_looking=True, squint=None):
         """Calculate the effective cross-track baseline of two
         receivers. The receivers are separated in the radial direction
         by dr_r, in the tangential direction by dr_t, and in the
@@ -418,28 +418,33 @@ class FormationTimeline:
         incident : ndarray
             incident angle (Default value = None)
 
-        LoS : ndarray
+        los : ndarray
             line of sight vector (Default value = None)
 
         right_looking : bool
             True means right-looking antenna, false is
             left-looking (Default value = True)
 
+        squint: ndarray
+            The squint angle with respect to the zero-Doppler direction in
+            rad. The squint must be provided if a los is passed to the
+            method. (Default value = None)
+
         Returns
         -------
         ndarray
-            the effective cross-track baseline
+            The effective cross-track baseline.
         """
-        if not (LoS is None):
+        if los is not None and squint is None:
+            raise ValueError("The value of squint must be passed if a los is given to the function.")
+        if squint is not None:
             # In this case we have to consider the LoS and coregistration
             # We calculate the 3-D baseline after coregistration
             # B_t = dr_n * LoS[:,0] / LoS[:,2]
-            dr_t_coregistered = dr_n * (LoS[..., 0] / LoS[..., 2]).reshape(
-                (LoS.shape[0], 1)
-            )
+            dr_t_coregistered = dr_n * np.tan(squint)
             B3d = np.zeros((dr_t_coregistered.shape) + (3,))
-            B3d[..., 1] = np.resize(dr_r, dr_t_coregistered.shape)
-            B3d[..., 2] = np.resize(dr_n, dr_t_coregistered.shape)
+            B3d[..., 1] = dr_r
+            B3d[..., 2] = dr_n
             B3d[..., 0] = dr_t_coregistered
             # Now the resulting baseline has the same squint as the LoS.
             # so that the two SAR images actually interfere
@@ -447,7 +452,7 @@ class FormationTimeline:
             # magnitude of the baseline times the sine of the angle between it
             # and the LoS
             Bx = np.linalg.norm(
-                np.cross(B3d, LoS.reshape((LoS.shape[0], 1, 3))), axis=2
+                np.cross(B3d, los), axis=-1
             )
         else:
             # do not take into account the LoS, only the incident
@@ -458,7 +463,7 @@ class FormationTimeline:
             Bx = dr_n * np.cos(look_angle) + dr_r * np.sin(look_angle)
         return Bx
 
-    def h_amb(self, dr_r, dr_n, dr_t, incident, LoS=None, right_looking=True):
+    def h_amb(self, dr_r, dr_n, dr_t, incident, LoS=None, right_looking=True, squint=None):
         """Calculate the height of ambiguity of two receivers. The
         receivers are separated in the radial direction by dr_r, in
         the tangential direction by dr_t, and in the perpendicular
@@ -490,7 +495,12 @@ class FormationTimeline:
         ndarray
             the height of ambiguity as result of the cross-track baseline
         """
-        Bp = self.xbaseline(dr_r, dr_n, dr_t, incident, LoS, right_looking)
+        if LoS is not None:
+            if squint is None:
+                squint = np.arctan2(LoS[..., 2], LoS[..., 0])
+            Bp = self.xbaseline(dr_r, dr_n, dr_t, los=LoS, squint=squint, right_looking=right_looking)
+        else:
+            Bp = self.xbaseline(dr_r, dr_n, dr_t, incident=inc, right_looking=right_looking)
         inc_range = geosar.inc_to_sr(np.radians(incident), self.orb_h)
         lambda0 = constants.c / self.f0
         h_amb = inc_range * np.sin(np.radians(incident)) * lambda0 / Bp
@@ -1065,10 +1075,11 @@ class FormationTimeline:
         ) = self.__get_interpolated_geo(inc, ascending)
         # Equivalent geom approximation
         if LoS_mst is None:
-            LoS = None
+            kz = np.empty_like(dr_r)
+            kz[:] = np.nan
         else:
             LoS = (LoS_mst + LoS_slv) / 2
-        kz = 2 * np.pi / self.h_amb(dr_r, dr_n, dr_t, inc, LoS)
+            kz = 2 * np.pi / self.h_amb(dr_r, dr_n, dr_t, inc, LoS[:, np.newaxis, :])
         return kz
 
     def _init_kz_LUT(self, inc_res_deg=1):
@@ -1347,12 +1358,13 @@ class FormationTimeline:
             cbarlabel = "[m]"
             cntfmt = "%4f"
         elif (what == "perp") or (what == "cross"):
-            im = self.xbaseline(dr_r, dr_n, dr_t, inc, LoS)
+            squint = np.arctan2(LoS[..., 2], LoS[..., 0])
+            im = self.xbaseline(dr_r, dr_n, dr_t, los=LoS[:, np.newaxis], squint=squint[:, np.newaxis])
             title = "Perpendicular Baseline"
             cbarlabel = "[m]"
             cntfmt = "%4f"
         elif what == "h_amb":
-            im = self.h_amb(dr_r, dr_n, dr_t, inc, LoS)
+            im = self.h_amb(dr_r, dr_n, dr_t, inc, LoS[:, np.newaxis])
             title = "Height of ambiguity"
             cbarlabel = "[m]"
             cntfmt = "%4.1f"

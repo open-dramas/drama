@@ -53,7 +53,7 @@ SingleTrack = namedtuple(
 )
 
 
-def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=0, surf_x=None, surf_y=None, surf_n=None):
+def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=0, yaw=0, surf_x=None, surf_y=None, surf_n=None):
     """
     Calculates the intersection between line of sight (near and far
     range) with the ellipsoid and then retrieves the geometric
@@ -126,7 +126,7 @@ def line_of_sight(geometry, geometry_slave=None, icp=None, look="right", squint=
         # Calculate near and far range intersection points of line of sight
         # with ellipsoid
         los = geom.create_LoS(
-            r_ecef, v_ecef, la, squint_a=squint, right_looking=right_looking
+            r_ecef, v_ecef, la, squint_a=squint, right_looking=right_looking, yaw=yaw
         )
         icp = geom.pt_get_intersection_ellipsoid(r_ecef, los)
         # Now we are going to generate a surface-bound coordinate system aligned

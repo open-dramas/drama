@@ -5,6 +5,7 @@ import math
 
 import numpy as np
 
+import drama.geo.geometry as d_geo
 from drama import constants
 from drama.orbits.orbital_drifts import nodal_regression, omega_per_dot
 
@@ -159,3 +160,78 @@ def rel_orbit_drifts(a, i_deg, dae, e=0, da=0, di_deg=0):
     dphi_dt_slv = dphi_dt_slv * s_in_d
     # d_dif_phi_dt = np.degrees(dphi_dt_slv - dphi_dt_ref) * s_in_d
     return (d_dif_omega_dt, dphi_dt_ref, dphi_dt_slv)
+
+
+def chief_to_deputy(r_c, v_c, delta_r):
+    """
+    Compute the position vector of the deputy satellite from the state vector of
+    the chief.
+
+    First convert to the LVLH frame, add the delta to the position vector of the
+    chief satellite and convert back to the inertial frame.
+
+    Parameters
+    ----------
+    r_c : ndarray
+        The position vector of the chief spacecraft, in an inertial frame.
+
+    v_c : ndarray
+        The velocity vector of the chief satellites, in an inertial frame.
+
+    delta_r : ndarray
+        The relative displacement vector of the deputy spacecraft with respect
+        to the chief spacecraft.
+
+    Returns
+    -------
+    ndarray
+        The position vector of the deputy spacecraft in the inertial frame.
+    """
+    i, j, k = find_LVLH_basis(r_c, v_c)
+    # We construct the direction cosine matrix. In the DCM the basis vectors
+    # form the rows of the matrix going from inertial to LVLH. To go from LVLH
+    # to inertial we can invert the matrix. DCMs are by definition orthogonal,
+    # so the inverse transformation can be found by the transpose. We directly
+    # construct the transpose by making the basis vectors the columns of the DCM
+    Q_LVLH_to_EC = np.stack((i, j, k), axis=-1)
+    # multiply the DCM for each value of r_c and v_c with each value of Δr to
+    # convert Δr to the same inertial frame as r_c and v_c.
+    delta_r_EC = np.einsum("i...jk, i...k -> i...j", Q_LVLH_to_EC, delta_r)
+    return r_c + delta_r_EC
+
+
+def find_LVLH_basis(r, v):
+    """
+    Find the local vertical local horizontal vector basis.
+
+    Given the position vector r [m], and velocity vector v [m/s], return an
+    array (i⃗, j⃗, k⃗) of the three basis unit vectors of the LVLH frame. i⃗ points
+    in the radial direction, k⃗ in the direction of angular momentum and j⃗
+    completes the right-handed set.
+
+    Parameters
+    ----------
+    r : ndarray
+        The position vector, in an inertial frame.
+
+    v : ndarray
+        The velocity vector, in an inertial frame.
+
+    Returns
+    -------
+    tuple
+        The three basis vectors of the LVLH frame in order (i, j, k).
+    """
+    # This is the proper definition but we use the basis defined by
+    # the radial and velocity directions in SingleSwath so let's do
+    # the same here for consistency.
+    # i = r / np.linalg.norm(r, axis=-1, keepdims=True)
+    # k = -np.cross(r, v)
+    # k /= np.linalg.norm(k, axis=-1, keepdims=True)
+    # j = np.cross(k, i)
+    # j /= np.linalg.norm(j, axis=-1, keepdims=True)
+    i = d_geo.unit_v(r)
+    j = d_geo.unit_v(v)
+    k = d_geo.unit_v(np.cross(j, i))
+    i = d_geo.unit_v(np.cross(k, j))
+    return (i, j, k)

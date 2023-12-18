@@ -5,11 +5,15 @@ from datetime import datetime
 
 import numpy as np
 import numpy.typing as npt
+import scipy.constants as sp_constants
 from scipy import interpolate
+from scipy.interpolate import CubicSpline
 from scipy.spatial.transform import Rotation as R
 from astropy.time import Time
 
 import drama.utils.gohlke_transf as trans
+import drama.orbits.formation as d_formation
+import drama.orbits.two_body as d_two_body
 from drama import constants as const
 from drama.orbits import orbit_to_vel
 from drama.utils.coord_trans import rot_z, rot_z_prime
@@ -291,7 +295,7 @@ class QuickRadarGeometry(object):
         v_orb = orbit_to_vel(
             self.h_orb, r_planet=self.r_planet, m_planet=self.gm_planet
         )
-        b = v_orb ** 2 * r_track / (self.r_planet + self.h_orb)
+        b = v_orb**2 * r_track / (self.r_planet + self.h_orb)
         # Calculate Ground Range and Slant Range
         gr = self.r_planet * delta_theta
         sr = np.sqrt(
@@ -482,7 +486,7 @@ def sr_to_geo(slant_range, orbit_alt, r_planet=const.r_earth, m_planet=const.m_e
     delta_theta = theta_i - theta_l
     r_track = np.cos(delta_theta) * r_planet
     v_orb = orbit_to_vel(orbit_alt, r_planet=r_planet, m_planet=m_planet)
-    b = v_orb ** 2 * r_track / (r_planet + orbit_alt)
+    b = v_orb**2 * r_track / (r_planet + orbit_alt)
 
     # Calculate Ground Range and Slant Range
     gr = r_planet * delta_theta
@@ -614,9 +618,9 @@ def geodetic_to_ecef(geodetic):
 
     a = const.r_equatorial["wgs84"]
     b = const.r_polar["wgs84"]
-    e = np.sqrt((a ** 2 - b ** 2) / (a ** 2))
+    e = np.sqrt((a**2 - b**2) / (a**2))
     # Radius of curvature [m]
-    N = a / np.sqrt(1 - (e ** 2) * (np.sin(np.radians(geodetic[:, 0]))) ** 2)
+    N = a / np.sqrt(1 - (e**2) * (np.sin(np.radians(geodetic[:, 0]))) ** 2)
 
     X = (
         (N + geodetic[:, 2])
@@ -628,7 +632,7 @@ def geodetic_to_ecef(geodetic):
         * np.cos(np.radians(geodetic[:, 0]))
         * np.sin(np.radians(geodetic[:, 1]))
     )
-    Z = ((b ** 2) / (a ** 2) * N + geodetic[:, 2]) * np.sin(np.radians(geodetic[:, 0]))
+    Z = ((b**2) / (a**2) * N + geodetic[:, 2]) * np.sin(np.radians(geodetic[:, 0]))
 
     new_coord0 = np.vstack((X[np.newaxis, :], Y[np.newaxis, :], Z[np.newaxis, :]))
     # convert  eci to ecef
@@ -673,19 +677,19 @@ def ecef_to_geodetic(ecef: npt.ArrayLike) -> np.ndarray:
     a = const.r_equatorial["wgs84"]
     b = const.r_polar["wgs84"]
 
-    e = np.sqrt((a ** 2 - b ** 2) / a ** 2)
-    e_prime = np.sqrt((a ** 2 - b ** 2) / b ** 2)
+    e = np.sqrt((a**2 - b**2) / a**2)
+    e_prime = np.sqrt((a**2 - b**2) / b**2)
 
-    p = np.sqrt(x ** 2 + y ** 2)
+    p = np.sqrt(x**2 + y**2)
     theta = np.arctan2(z * a, p * b)
 
     lon = np.arctan2(y, x)
     lat = np.arctan2(
-            z + ((e_prime ** 2) * b * (np.sin(theta)) ** 3),
-            p - ((e ** 2) * a * (np.cos(theta) ** 3)),
-        )
+        z + ((e_prime**2) * b * (np.sin(theta)) ** 3),
+        p - ((e**2) * a * (np.cos(theta) ** 3)),
+    )
 
-    N = a / np.sqrt(1 - (e ** 2) * (np.sin(lat) ** 2))
+    N = a / np.sqrt(1 - (e**2) * (np.sin(lat) ** 2))
     alt = np.empty_like(lon)
     alt = p / np.cos(lat) - N
 
@@ -716,13 +720,19 @@ def eci_to_ecef(
     """
     eci = np.atleast_1d(eci)
     epoch = np.atleast_1d(epoch)
-    # r_z will have shape (N, 3, 3) and eci (3,) or (N, 3) so add a
     r_z = r_eci_to_ecef(epoch)
-    # singleton dimension to eci to allow broadcasting.
+    # express the rotation as a rotation matrix
+    r_z = r_z.as_matrix()
+    # r_z will have shape (N, 3, 3) and eci (3,) or (N, 3) or (N, f, 3) for f number of
+    # formations so add a singleton dimension to eci to allow broadcasting. If eci has 3
+    # dimensions because of different formations, we need to add a singleton dimension
+    # to broadcast the rotation matrix over them.
+    if eci.ndim == 3:
+        r_z = r_z[:, np.newaxis, ...]
     return np.squeeze(r_z @ eci[..., np.newaxis])
 
 
-def r_eci_to_ecef(epoch: Union[datetime, Iterable[datetime]]) -> np.ndarray:
+def r_eci_to_ecef(epoch: Union[datetime, Iterable[datetime]]) -> R:
     # Convert the epoch to Greenwich apparent sidereal time.
     gm_st = Time(epoch).sidereal_time("apparent", "greenwich").radian
     # The angle is negated because R.from_euler() produces a rotation
@@ -730,7 +740,219 @@ def r_eci_to_ecef(epoch: Union[datetime, Iterable[datetime]]) -> np.ndarray:
     # the axes of the ECI frame we are interested in an alias
     # rotation.
     # See https://en.wikipedia.org/wiki/Rotation_matrix#Ambiguities
-    return R.from_euler("z", -gm_st, degrees=False).as_matrix()
+    return R.from_euler("z", -gm_st, degrees=False)
+
+
+def ecef_to_eci(
+    ecef: npt.ArrayLike, epoch: Union[datetime, Iterable[datetime]]
+) -> np.ndarray:
+    """Convert Earth-centered Earth-fixed coordinates to Earth-centered Inertial.
+
+    Parameters
+    ----------
+    ecef : npt.ArrayLike
+        Coordinates in ECEF. Accepts both a 1D (of shape (3,)) array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    epoch : Union(datetime, Iterable[datetime])
+        The epoch corresponding to each set of coordinates in UTC. Both date and time must be specified. The number of epochs must match the number of coordinates.
+
+    Returns
+    -------
+    np.ndarray
+        The input coordinates represented in the ECI frame.
+    """
+    ecef = np.atleast_1d(ecef)
+    epoch = np.atleast_1d(epoch)
+    r_z = r_ecef_to_eci(epoch)
+    # express the rotation as a rotation matrix
+    r_z = r_z.as_matrix()
+    # r_z will have shape (N, 3, 3) and eci (3,) or (N, 3) so add a
+    # singleton dimension to eci to allow broadcasting.
+    return np.squeeze(r_z @ ecef[..., np.newaxis])
+
+
+def r_ecef_to_eci(epoch: Union[datetime, Iterable[datetime]]) -> R:
+    return r_eci_to_ecef(epoch).inv()
+
+
+def find_tangent_normal_basis(r, w):
+    """Find the tanget-normal vector basis given the position vector r [m], and the wave number vector w.
+
+    The tangent normal basis is defined by the tangent plane to the point r on the WGS-84 ellipsoid and the normal vector to it. The function returns the basis vectors t⃗, v⃗ and n⃗ that define the tangent normal frame. t⃗ is in the direction of w projected on the tangent plane at r, v⃗ is on the tangent plane perpendicular to t⃗ and n⃗ is the unit normal vector of the plane.
+
+    Parameters
+    ----------
+    r :npt.ArrayLike
+        The position vector. Accepts both a 1D (of shape (3,)) array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    w : npt.ArrayLike
+        The wavevector. Accepts both a 1D (of shape (3,)) array representing a wavevector and a 2D (N by 3) array of N wavevectors.
+
+    Returns
+    -------
+    Tuple
+        Return the three basis vectors that make up the tangent-normal basis. The first basis is t, the second is v, and the third is n.
+    """
+    r = np.atleast_1d(r)
+    w = np.atleast_1d(w)
+    x, y, z = r[..., 0], r[..., 1], r[..., 2]
+    a_wgs84_sq = const.r_equatorial["wgs84"] ** 2
+    b_wgs84_sq = const.r_polar["wgs84"] ** 2
+    if x.ndim == 1:
+        n = 2 * np.column_stack((x / a_wgs84_sq, y / a_wgs84_sq, z / b_wgs84_sq))
+    else:
+        n = 2 * np.dstack((x / a_wgs84_sq, y / a_wgs84_sq, z / b_wgs84_sq))
+    n = n / np.linalg.norm(n, axis=-1, keepdims=True)
+    # project vector w on the tangent plane with normal n
+    t = w - np.sum(w * n, axis=-1, keepdims=True) * n
+    t = t / np.linalg.norm(t, axis=-1, keepdims=True)
+    # complete the right handed set
+    v = np.cross(n, t)
+    return (np.squeeze(t), np.squeeze(v), np.squeeze(n))
+
+
+def ec_to_tangent_normal(r_ec, rs, w):
+    """Convert a vector in an Earth-centred frame to a tangent normal frame defined by the position vector on the surface and the wavevector.
+
+    Refer to the documentation of `find_tangent_normal_basis` for the definition of the tangent-normal frame.
+
+    Parameters
+    ----------
+    r_ec : npt.ArrayLike
+        The position vector in an Earth-centred frame. Accepts both a 1D (of shape (3,)) array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+
+    rs : npt.ArrayLike
+        The position vector of the point on the surface. Accepts both a 1D (of shape (3,)) array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    w : npt.ArrayLike
+        The wavevector. Accepts both a 1D (of shape (3,)) array representing a wavevector and a 2D (N by 3) array of N wavevectors.
+
+    Returns
+    -------
+    npt.ArrayLike
+        Return r_ec converted to the tangent-normal frame
+    """
+    r_tn = np.zeros_like(r_ec)
+    t, v, n = find_tangent_normal_basis(rs, w)
+    r_tn[..., 0] = np.sum(r_ec * n, axis=-1)
+    r_tn[..., 1] = np.sum(r_ec * t, axis=-1)
+    r_tn[..., 2] = np.sum(r_ec * v, axis=-1)
+    return r_tn
+
+
+def unit_v(r):
+    return r / np.linalg.norm(r, axis=-1, keepdims=True)
+
+
+def temporal_and_spectral_shift(r_t1, r_t2, r_r1, r_r2, r_p, v_t1, v_r1, k0):
+    """Compute the temporal and spectral shift of two acquisitions.
+
+    The two acquisitions of a resolution cell located at `r_p` are done by two
+    transmitters with position vectors `r_t1` and `r_t2` and two receivers `r_r1` and
+    `r_r2`. This operation spectrally aligns the ground-projected wavenumber region of
+    support of two SAR sensors and finds the temporal shift and wavenumber shift
+    required to align the regions of support. All vectors should be given in the local
+    tangent-normal frame at `r_p`. It is assumed that the first component of the vectors
+    is normal to the tangent plane, the second is on the tangent plane along the range
+    direction and the third is on the tangent plane perpendicular to the other two basis
+    directions.
+
+    Parameters
+    ----------
+    r_t1 : npt.ArrayLike
+        The position vector of the first transmitter. Accepts both a 1D (of shape (3,))
+        array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    r_t2 : npt.ArrayLike
+        The position vector of the second transmitter. Accepts both a 1D (of shape (3,))
+        array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    r_r1 : npt.ArrayLike
+        The position vector of the first reciever. Accepts both a 1D (of shape (3,))
+        array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    r_r2 : npt.ArrayLike
+        The position vector of the second reciever. Accepts both a 1D (of shape (3,))
+        array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    r_p : npt.ArrayLike
+        The position vector of the resolution cell. Accepts both a 1D (of shape (3,))
+        array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    v_t1 : npt.ArrayLike
+        The velocity vector of the first transmitter. Accepts both a 1D (of shape (3,))
+        array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    v_r1 : npt.ArrayLike
+        The velocity vector of the first reciever. Accepts both a 1D (of shape (3,))
+        array of one set of XYZ coordinates and a 2D (N by 3) array of N coordinates.
+    k0: float
+        The angular wavenumber of the carrier signal.
+
+    Returns
+    -------
+    npt.ArrayLike
+        Return an N by 2 array where the first element is the temporal shift [s] and the second the spectral shift [rad/m].
+    """
+    r_t1_p = -r_t1 + r_p
+    r_r1_p = -r_r1 + r_p
+    norm_l_t1 = np.linalg.norm(r_t1_p, axis=-1, keepdims=True)
+    norm_l_r1 = np.linalg.norm(r_r1_p, axis=-1, keepdims=True)
+    l_t1 = r_t1_p / norm_l_t1
+    l_r1 = r_r1_p / norm_l_r1
+    l_t2 = unit_v(-r_t2 + r_p)
+    l_r2 = unit_v(-r_r2 + r_p)
+    delta_l_t = l_t2 - l_t1
+    delta_l_r = l_r2 - l_r1
+    l_dot_t = (-v_t1 + np.sum(l_t1 * v_t1, axis=-1, keepdims=True) * l_t1) / norm_l_t1
+    l_dot_r = (-v_r1 + np.sum(l_r1 * v_r1, axis=-1, keepdims=True) * l_r1) / norm_l_r1
+    l_dot_total = l_dot_t + l_dot_r
+    delta_l_total = delta_l_t + delta_l_r
+    l_total = l_t1 + l_r1 + delta_l_total
+    # For each resolution cell, at a given time, line of sight and
+    # formation we have 2 by 2 matrix
+    out_shape = np.broadcast_shapes(r_p.shape[0:-1], r_r2.shape[0:-1]) + (2, 2)
+    A = np.zeros(out_shape)
+    A[..., 0] = k0 * l_dot_total[..., 1:3]
+    A[..., 1] = l_total[..., 1:3]
+    b = -k0 * delta_l_total[..., 1:3]
+    delta_t_delta_k = np.linalg.solve(A, b)
+    return delta_t_delta_k
+
+
+def sensitivity(
+    r_t1, r_r1, r_r2, v_t1, v_r1, r_p, delta_t_delta_k, time, f_c, b_perp=False
+):
+    delta_t, delta_k = delta_t_delta_k[..., 0], delta_t_delta_k[..., 1]
+    sp1 = compute_support(r_t1, r_r1, r_p, f_c)
+    r_t1_p = -r_t1 + r_p
+    r_r1_p = -r_r1 + r_p
+    r_bi = unit_v(r_t1_p) + unit_v(r_r1_p)
+    doppler_direction = -v_t1 / np.linalg.norm(
+        r_t1_p, axis=-1, keepdims=True
+    ) - v_r1 / np.linalg.norm(r_r1_p, axis=-1, keepdims=True)
+    zeta = np.cross(r_bi, doppler_direction)
+    zeta = unit_v(zeta)
+    _, _, e_z = find_tangent_normal_basis(r_p, unit_v(r_r1_p))
+    # Now we recalculate the position of the TX and the second receiver at the temporal
+    # lag
+    time_vec_shifted = time + delta_t
+    spl = CubicSpline(time, r_t1, extrapolate=True)
+    r_t1_shift = spl(time_vec_shifted)
+    spl = CubicSpline(time, r_r2, extrapolate=True)
+    r_r2_shift = spl(time_vec_shifted)
+    delta_k = delta_t_delta_k[..., 1]
+    f_shift = delta_k * sp_constants.c / (2 * np.pi)
+    fr = f_c + f_shift
+    sp2 = compute_support(r_t1_shift, r_r2_shift, r_p, fr[..., np.newaxis])
+    delta_sp = sp1 - sp2
+    # why is there not a nice way to take the dot product between rows of arrays in
+    # numpy?
+    sensitivity = np.sum(delta_sp * zeta, axis=-1) / (np.sum(zeta * e_z, axis=-1))
+    if b_perp:
+        delta_r = r_r2_shift - r_r1
+        b_perp = np.sum(delta_r * zeta, axis=-1)
+        res = np.stack((sensitivity, b_perp), axis=-1)
+    else:
+        res = sensitivity
+    return res
+
+
+def compute_support(r_c, r_d, r_p, fr):
+    r_bi = unit_v(-r_c + r_p) + unit_v(-r_d + r_p)
+    spectral_support = 2 * np.pi / sp_constants.c * fr * r_bi
+    return spectral_support
 
 
 def pt_get_intersection_ellipsoid(position, direction):
@@ -786,7 +1008,7 @@ def pt_get_intersection_ellipsoid(position, direction):
 
     # Check if solution of quadratic equation is real. Print informational
     # message if there would be one or many complex results.
-    radicand = bf ** 2 - 4.0 * af * cf
+    radicand = bf**2 - 4.0 * af * cf
     index_0 = np.where(radicand < 0.0)
     if radicand[index_0].size > 0:
         raise ValueError(
@@ -833,9 +1055,9 @@ def pt_get_intersection_ellipsoid(position, direction):
     return intercept_point
 
 
-def antenna_squinted_LoS(v_ver, r_ver, look_ang, squint_ang, right_looking=True):
+def antenna_squinted_los(v_ver, r_ver, look_ang, squint_ang, right_looking=True):
     """Find LoS vector given a satellite coordinate system, a number
-        of look angles, and a squint angle
+        of look angles, and a squint angle.
 
     Parameters
     ----------
@@ -859,26 +1081,28 @@ def antenna_squinted_LoS(v_ver, r_ver, look_ang, squint_ang, right_looking=True)
         time samples, and N_l the number of look angles.
     """
     n_ver = np.cross(v_ver, r_ver)
+    # we assume that squint_ang has the same size as v_ver and r_ver
     Nv = v_ver.shape[0]
     Nla = look_ang.size
-    npts = 180
-    phi = np.linspace(0, np.pi / 2, npts).reshape((1, npts))
     if not right_looking:
-        phi = -phi
-    v_ver_ = np.array([0, 1, 0]).reshape((3, 1))
-    r_ver_ = np.array([0, 0, 1]).reshape((3, 1))
-    n_ver_ = np.array([1, 0, 0]).reshape((3, 1))
+        look_ang = -look_ang
+    # phi, psi = np.meshgrid(look_ang, squint_ang, sparse=True)
+    phi = look_ang
+    psi = squint_ang
+    v_ver_ = np.array([0, 1, 0]).reshape((3, 1, 1))
+    r_ver_ = np.array([0, 0, 1]).reshape((3, 1, 1))
+    n_ver_ = np.array([1, 0, 0]).reshape((3, 1, 1))
     # 3 x npts
-    LoS_ = v_ver_ * np.sin(squint_ang) + np.cos(squint_ang) * (
-        np.sin(phi) * n_ver_ - np.cos(phi) * r_ver_
+    cos_psi = np.cos(psi)
+    LoS_ = (
+        v_ver_ * np.sin(psi)
+        + n_ver_ * (cos_psi * np.sin(phi))
+        - r_ver_ * (cos_psi * np.cos(phi))
     )
-    la_ = np.arccos(np.cos(squint_ang) * np.cos(phi))
-    la2LoS = interpolate.interp1d(la_.flatten(), LoS_)
-    LoS_b = la2LoS(look_ang)
     LoS = (
-        v_ver.reshape((Nv, 1, 3)) * LoS_b[1, :].reshape((1, Nla, 1))
-        + r_ver.reshape((Nv, 1, 3)) * LoS_b[2, :].reshape((1, Nla, 1))
-        + n_ver.reshape((Nv, 1, 3)) * LoS_b[0, :].reshape((1, Nla, 1))
+        v_ver.reshape((Nv, 1, 3)) * LoS_[1, :].reshape((Nv, Nla, 1))
+        + r_ver.reshape((Nv, 1, 3)) * LoS_[2, :].reshape((Nv, Nla, 1))
+        + n_ver.reshape((Nv, 1, 3)) * LoS_[0, :].reshape((Nv, Nla, 1))
     )
     return LoS
 
@@ -890,6 +1114,7 @@ def create_LoS(
     squint_a=0,
     force_zero_Doppler=True,
     right_looking=True,
+    yaw=0,
 ):
     """Find the LoS vector corresponding to a certain position and velocity
         vector, taking into consideration the look angle and squint
@@ -939,16 +1164,27 @@ def create_LoS(
     else:
         r_ver2 = r_ver
 
-    if ant_squint_rad != 0:
-        LoS = antenna_squinted_LoS(
-            v_ver, r_ver2, look_ang, ant_squint_rad, right_looking=right_looking
-        )
-    else:
+    if np.isclose(ant_squint_rad, 0).all():
         if not right_looking:
             look_ang = -look_ang
-        LoS = -np.cos(look_ang.reshape(1, Nla, 1)) * r_ver2.reshape(Nv, 1, 3) + np.sin(
-            look_ang.reshape(1, Nla, 1)
-        ) * n_ver.reshape(Nv, 1, 3)
+        look_ang = look_ang.reshape(1, Nla, 1)
+        yaw = np.atleast_1d(yaw)
+        if np.isclose(yaw, 0).all():
+            LoS = -np.cos(look_ang) * r_ver2.reshape(Nv, 1, 3) + np.sin(
+                look_ang
+            ) * n_ver.reshape(Nv, 1, 3)
+        else:
+            yaw = yaw[:, np.newaxis, np.newaxis]  # prepare yaw for broadcasting
+            sin_look_ang = np.sin(look_ang)  # no need to compute it twice
+            LoS = (
+                -np.cos(look_ang) * r_ver2.reshape(Nv, 1, 3)
+                + np.cos(yaw) * sin_look_ang * n_ver.reshape(Nv, 1, 3)
+                + np.sin(yaw) * sin_look_ang * v_ver.reshape(Nv, 1, 3)
+            )
+    else:
+        LoS = antenna_squinted_los(
+            v_ver, r_ver2, look_ang, ant_squint_rad, right_looking=right_looking
+        )
     return LoS
 
 
@@ -1025,7 +1261,7 @@ def companion_pointing(swpts, r_ecef, v_ecef, tilt=0):
     LoS_s = (
         LoS_s_near.reshape((Npts, 1, 3)) * (1 - w) + LoS_s_far.reshape((Npts, 1, 3)) * w
     )
-    swpts_s = pt_get_intersection_ellipsoid(r_ecef, LoS_s)
+    # swpts_s = pt_get_intersection_ellipsoid(r_ecef, LoS_s)
     # This is to define a reference frame with respect to a zero-Doppler
     # aligned but elevation-tilted antenna. This is useful as one would typically
     # mount the antenna tilted and then rotate the companion satellite
@@ -1059,7 +1295,7 @@ def companion_pointing(swpts, r_ecef, v_ecef, tilt=0):
     # rot_xyz_sat =  np.einsum("ijk,ikl->ijl", ant2ecef, np.linalg.inv(rant2ecef))
     # PLD 2022/01/03 inverting this, since it seems wrong
     # ecef2zd \ cdot ant2ecef =  ant2zd
-    ant2rant = np.einsum("ijk,ikl->ijl", np.linalg.inv(rant2ecef), ant2ecef)
+    # ant2rant = np.einsum("ijk,ikl->ijl", np.linalg.inv(rant2ecef), ant2ecef)
     # Required rotation of satellite in satellite coordinates
     # rot_sat = sat2rant^-1 \cdot rot_rant2ant \cdot sat2rant
     # ant2zd \cdot sat2ecef
@@ -1070,9 +1306,9 @@ def companion_pointing(swpts, r_ecef, v_ecef, tilt=0):
     tmp = np.einsum("ijk,ikl->ijl", rot_rant2ant, sat2rant)
     rot_sat = np.einsum("ijk,ikl->ijl", np.linalg.inv(sat2rant), tmp)
     # PDL 2022/01/04 removed following three lines
-    #tmp = np.einsum("ijk,ikl->ijl", rot_xyz_sat, sat2ecef)
+    # tmp = np.einsum("ijk,ikl->ijl", rot_xyz_sat, sat2ecef)
     # ecef2sat \cdot ant2ecef \cdot ecef2zd \cdot sat2ecef
-    #rot_sat = np.einsum("ijk,ikl->ijl", np.linalg.inv(sat2ecef), tmp)
+    # rot_sat = np.einsum("ijk,ikl->ijl", np.linalg.inv(sat2ecef), tmp)
     #    for u_ind in np.arange(0, r_m.shape[0], 100):
     #        LOS_m =
     rxyz = np.zeros((Npts, 3))

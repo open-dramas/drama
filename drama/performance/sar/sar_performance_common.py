@@ -251,7 +251,7 @@ def define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysi
         we_rx = c0 - (1 - c0) * np.cos(2 * np.pi * np.arange(Ne) / (Ne - 1))
     elif hasattr(rxcnf, "we_rx"):
         if type(rxcnf.we_rx) is np.ndarray:
-            we_rx = rxcnf.we_rx
+            we_rx = rxcnf.we_rx[swth]
         else:
             c0 = rxcnf.we_rx
             Ne = rxcnf.Ne
@@ -280,7 +280,7 @@ def define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysi
     # Elevation phase spoiling
     rx_el_phase_attr = "we_rx_phase_%i" % int(swth + 1)
     if hasattr(mcnf, rx_el_phase_attr):
-        we_rx = we_rx * np.exp(1j * np.radians(getattr(mcnf, tx_el_phase_attr)))
+        we_rx = we_rx * np.exp(1j * np.radians(getattr(mcnf, rx_el_phase_attr)))
         print(np.angle(we_rx))
         info.msg(
             "calc_nesz: applying elevation weighting to rx pattern!", 1
