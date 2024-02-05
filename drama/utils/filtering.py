@@ -92,31 +92,33 @@ def smooth(data, window_len=11, window="flat", axis=None, force_fft=False):
 
     if (window_len < 3 and window != "flat") or window_len < 2:
         return data
+    if type(window) is str:
+        if window == "flat" and ((axis is not None) or (data.ndim == 1)):
+            if axis is None:
+                axis_ = 0
+            else:
+                axis_ = axis
+            return smooth1d(data, window_len, axis=axis_)
 
-    if not window in ["flat", "hanning", "hamming", "bartlett", "blackman"]:
-        raise ValueError("Window type not supported")
-
-    if window == "flat" and ((axis is not None) or (data.ndim == 1)):
-        if axis is None:
-            axis_ = 0
+        if not window in ["flat", "hanning", "hamming", "bartlett", "blackman"]:
+            raise ValueError("Window type not supported")
+        # Calculate Kernel
+        if window == "flat":
+            w = np.ones(window_len)
         else:
-            axis_ = axis
-        return smooth1d(data, window_len, axis=axis_)
+            w = eval("np." + window + "(window_len)")
 
-    # Calculate Kernel
-    if window == "flat":
-        w = np.ones(window_len)
+        if data.ndim > 1:
+            if axis is None:
+                w = np.sqrt(np.outer(w, w))
+            elif axis == 0:
+                w = w.reshape((w.size, 1))
+            else:
+                w = w.reshape((1, w.size))
+    elif type(window) is np.ndarray:
+        w = window
     else:
-        w = eval("np." + window + "(window_len)")
-
-    # Smooth
-    if data.ndim > 1:
-        if axis is None:
-            w = np.sqrt(np.outer(w, w))
-        elif axis == 0:
-            w = w.reshape((w.size, 1))
-        else:
-            w = w.reshape((1, w.size))
+        raise TypeError("Invalid window type")
 
     y = signal.fftconvolve(data, w / w.sum(), mode="same")
 
