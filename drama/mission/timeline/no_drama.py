@@ -425,7 +425,8 @@ def null_space_2sat(inc, alpha_d, plot, title_los1, title_los2):
 
 
     if plot == 1:
-        plt3d = plt.figure(figsize=(8,8)).gca(projection='3d')
+        fig = plt.figure(figsize=(8,8))
+        plt3d = fig.add_subplot(111, projection='3d')
         
         # plot the two surfaces
         plt3d.plot_surface(xx_asc, yy_asc, zz_asc, alpha=0.5, rstride=100, cstride=100, color = 'b')
@@ -469,7 +470,6 @@ def null_space_2sat(inc, alpha_d, plot, title_los1, title_los2):
         
         plt.legend()
         plt.show()
-
 
     return unit_los_enu, zeta, phi, xi
             
