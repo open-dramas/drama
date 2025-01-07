@@ -548,7 +548,7 @@ def gr_to_geo(ground_range, orbit_alt, r_planet=const.r_earth):
 
     """
     # Calculate look/incident angles
-    theta_l = np.linspace(0, max_look_angle(orbit_alt), 500)
+    theta_l = np.linspace(0, max_look_angle(orbit_alt, r_planet=r_planet), 500)
     theta_i = look_to_inc(theta_l, orbit_alt, r_planet=r_planet)
     delta_theta = theta_i - theta_l
 
