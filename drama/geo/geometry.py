@@ -165,7 +165,7 @@ class QuickRadarGeometry(object):
         -------
 
         """
-        return self.inc_to_gr(self.look_to_inc(theta_l, r_planet=self.r_planet), r_planet=self.r_planet)
+        return self.inc_to_gr(self.look_to_inc(theta_l))
 
     def sr_to_inc(self, sr):
         """
@@ -293,7 +293,7 @@ class QuickRadarGeometry(object):
         delta_theta = self.__angin(theta_i - theta_l)  # This is now in radians
         r_track = np.cos(delta_theta) * self.r_planet
         v_orb = orbit_to_vel(
-            self.h_orb, r_planet=self.r_planet, m_planet=self.gm_planet
+            self.h_orb, r_planet=self.r_planet, gm_planet=self.gm_planet
         )
         b = v_orb**2 * r_track / (self.r_planet + self.h_orb)
         # Calculate Ground Range and Slant Range
