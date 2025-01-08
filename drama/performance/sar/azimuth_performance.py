@@ -21,6 +21,7 @@ from drama.performance.sar.sar_performance_common import (
     define_tx_ant,
     define_rx_ant,
     plot_pattern,
+    calc_analysis_time
 )
 # import drama.performance.sar.antenna_patterns as trpat
 
@@ -572,7 +573,10 @@ def calc_aasr(
         aei=aei,
         ellipsoid=ellipsoid,
         orb_type=orb_type,
-        t_analysis = 20 * Tanalysis
+        t_analysis = Tanalysis + calc_analysis_time(conf.orbit.Horb, np.radians(inc_v.max()),
+                                                    conf.sar.f0, PRF,
+                                                    r_planet=r_planet, gm_planet=gm_planet,
+                                                    n_amb=Namb)
 
     )
 
