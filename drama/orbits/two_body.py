@@ -209,6 +209,7 @@ def orbital_elements_to_rv(
     raan: float | np.ndarray,
     arg_p: float | np.ndarray,
     true_anomaly: float | np.ndarray,
+    gm_planet = gm_earth,
 ) -> StateVector:
     """Convert the classical Keplerian elements (semi-major axis a, eccentricity
     e, inclination i, RAAN Ω, argument of periapsis ω, and true anomaly ν) to
@@ -263,12 +264,12 @@ def orbital_elements_to_rv(
         # handle the case where p is a scalar. If we do not convert it to an array, indexing p will raise an IndexError: invalid index to scalar variable.
         p = np.atleast_1d(p)
         # velocity in the perifocal frame
-        v_pqn = np.sqrt(gm_earth / p)[:, np.newaxis] * np.column_stack(
+        v_pqn = np.sqrt(gm_planet / p)[:, np.newaxis] * np.column_stack(
             (-sin_ta, e + cos_ta, np.zeros_like(cos_ta))
         )
     else:
         r_pqn = np.array([r * cos_ta, r * sin_ta, 0]).squeeze()
-        v_pqn = np.sqrt(gm_earth / p) * np.array([-sin_ta, e + cos_ta, 0])
+        v_pqn = np.sqrt(gm_planet / p) * np.array([-sin_ta, e + cos_ta, 0])
     arg_p, i, raan = np.atleast_1d(arg_p, i, raan)
     r_3 = R.from_euler("zxz", np.column_stack((arg_p, i, raan)), degrees=False)
     if r_pqn.ndim == 2:
@@ -288,6 +289,8 @@ def j2_kepler(
     raan: float,
     arg_p: float,
     true_anomaly: float,
+    gm_planet = gm_earth,
+    r_planet = r_earth
 ) -> tuple[StateVector, OrbitParameters]:
     """Compute the pertubations of the classical orbital parameters due to J2 and propagate the orbits by `delta_t` seconds.
 
@@ -330,7 +333,7 @@ def j2_kepler(
     .. [1] Vallado DA, McClain WD. Fundamentals of Astrodynamics and
     Applications. 4th ed. Hawthorne, CA: Microcosm Press; 2013.
     """
-    mean_motion = np.sqrt(gm_earth / (a ** 3))
+    mean_motion = np.sqrt(gm_planet / (a ** 3))
     # semi-latus rectum
     p = a * (1 - e ** 2)
     # Ensure that the eccentricity is not less than 0.
@@ -339,9 +342,9 @@ def j2_kepler(
             f"The eccentricity must be larger than 0. Current value: {e:.3f}."
         )
     mean_anomaly_0 = true_anomaly_to_mean(e, true_anomaly)
-    raan_dot = -3 * mean_motion * (r_earth ** 2) * j2 * np.cos(i) / (2 * p ** 2)
+    raan_dot = -3 * mean_motion * (r_planet ** 2) * j2 * np.cos(i) / (2 * p ** 2)
     arg_p_dot = (
-        3 / 4 * mean_motion * j2 * ((r_earth / p) ** 2) * (4.0 - 5.0 * (np.sin(i)) ** 2)
+        3 / 4 * mean_motion * j2 * ((r_planet / p) ** 2) * (4.0 - 5.0 * (np.sin(i)) ** 2)
     )
     # Propagate Ω and ω by Δt.
     raan = (raan + raan_dot * delta_t) % (2 * np.pi)
@@ -354,7 +357,7 @@ def j2_kepler(
     mean_anomaly_dot_0 = (
         -3
         * mean_motion
-        * r_earth ** 2
+        * r_planet ** 2
         * j2
         * np.sqrt(1 - e ** 2)
         / (4 * p ** 2)
@@ -373,6 +376,6 @@ def j2_kepler(
         i = np.repeat(i, raan.size)
     # Compute the position and velocity in ECI.
     return (
-        orbital_elements_to_rv(a, e, i, raan, arg_p, true_anomaly),
+        orbital_elements_to_rv(a, e, i, raan, arg_p, true_anomaly, gm_planet=gm_planet),
         OrbitParameters(delta_t, a, e, i, raan, arg_p, true_anomaly),
     )

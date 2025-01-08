@@ -165,7 +165,7 @@ class QuickRadarGeometry(object):
         -------
 
         """
-        return self.inc_to_gr(self.look_to_inc(theta_l))
+        return self.inc_to_gr(self.look_to_inc(theta_l, r_planet=self.r_planet), r_planet=self.r_planet)
 
     def sr_to_inc(self, sr):
         """
@@ -955,7 +955,7 @@ def compute_support(r_c, r_d, r_p, fr):
     return spectral_support
 
 
-def pt_get_intersection_ellipsoid(position, direction):
+def pt_get_intersection_ellipsoid(position, direction, ellipsoid=None):
     """Calculate intercept point of antenna look direction with ellipsoid.
 
 
@@ -979,13 +979,20 @@ def pt_get_intersection_ellipsoid(position, direction):
     if direction.ndim == 1:
         direction = direction.reshape((1, 1, 3))
     # Set some default values for earth ellipsoid
-    r_x = const.r_equatorial["wgs84"]  # earth equatorial radius [m]
-    r_y = const.r_equatorial["wgs84"]  # earth equatorial radius [m]
-    r_z = const.r_polar["wgs84"]  # earth radius at pole [m]
-
+    if ellipsoid is None:
+        r_x = const.r_equatorial["wgs84"]  # earth equatorial radius [m]
+        r_y = const.r_equatorial["wgs84"]  # earth equatorial radius [m]
+        r_z = const.r_polar["wgs84"]  # earth radius at pole [m]
+    elif type(ellipsoid) is float:
+        r_x = r_y = r_z = ellipsoid
+    else:
+        r_x = ellipsoid[0]
+        r_y = ellipsoid[1]
+        r_z = ellipsoid[2]
+    # print("Ellipsoid: %f,%f,%f" % (r_x, r_y, r_z))
     # Some initialization
     dir_shape = direction.shape
-
+    #print(direction)
     # Map input arrays to vectors with short names
     # 1st vector is X direction, 2nd is Y and 3rd is Z
 

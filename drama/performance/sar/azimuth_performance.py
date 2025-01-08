@@ -437,6 +437,11 @@ def calc_aasr(
     t_span_pattern=2,
     verbosity=1,
     bistatic=True,
+    r_planet=cnst.r_earth,
+    gm_planet=cnst.gm_earth,
+    aei=None,
+    ellipsoid=None,
+    orb_type="sunsync"
 ):
     """Computes azimuth ambiguities for single-channel systems. The operation
         mode is defined by the steering rates
@@ -484,10 +489,16 @@ def calc_aasr(
         controls how much output is printed during computation (Default value = 1)
     bistatic :
         True for bistatic, False for monostatic (Default value = True)
-    0.0 :
-
-    1] :
-
+    r_planet :
+        Defaults to Earth's radius
+    gm_planet :
+        Defaults to Earth's
+    aei: None or tuple
+        If not None, a tuple with the semi-major axis, the eccentricity and the inclination
+    ellipsoid: float or tuple, optional
+        values to override WGS84 Ellispoid (use a float for a spherical planet)
+    orb_type : float
+        orbital type
     Tanalysis :
          (Default value = 10)
     view_amb_patterns :
@@ -534,9 +545,9 @@ def calc_aasr(
         az_sampling = PRF
     inc_range = incs[swth]
     inc_v = np.linspace(incs[swth, 0], incs[swth, 1])
-    la_v = geo.inc_to_look(np.radians(inc_v), conf.orbit.Horb)
+    la_v = geo.inc_to_look(np.radians(inc_v), conf.orbit.Horb, r_planet=r_planet)
     inc_ve = np.linspace(incs[swth, 0] - inc_range[0] + 0.1, incs[swth, 1] + 1)
-    la_ve = geo.inc_to_look(np.radians(inc_ve), conf.orbit.Horb)
+    la_ve = geo.inc_to_look(np.radians(inc_ve), conf.orbit.Horb, r_planet=r_planet)
     try:
         txcnf = getattr(conf, txname)
         rxcnf = getattr(conf, rxname)
@@ -550,12 +561,18 @@ def calc_aasr(
         conf,
         tilt=txcnf.tilt,
         tilt_b=rxcnf.tilt,
-        latitude=0,
+        latitude=10,
         bistatic=bistatic,
         dau=dau,
         inc_range=inc_range + np.array([-3, 3]),
         verbosity=verbosity,
         n_la_pts=400,
+        r_planet=r_planet,
+        gm_planet=gm_planet,
+        aei=aei,
+        ellipsoid=ellipsoid,
+        orb_type=orb_type,
+        t_analysis = 20 * Tanalysis
 
     )
 
