@@ -12,6 +12,7 @@ import drama.constants as cnst
 import drama.geo as geo
 import drama.utils as trtls
 from .antenna_patterns import pattern
+import drama.orbits as drorb
 from drama.geo.geo_history import GeoHistory
 from drama.io import cfg
 from drama.utils.misc import save_object, load_object
@@ -436,3 +437,36 @@ def plot_pattern(
     plt.legend()
 
     plt.savefig(savefile, bbox_inches="tight")
+
+def calc_analysis_time(h_orb, inc_max, r_planet=cnst.r_earth, gm_planet=cnst.gm_earth):
+    """_summary_
+
+    Args:
+        inc_max (float): maximum angle of incidence in radian
+        r_planet (_type_, optional): _description_. Defaults to cnst.r_earth.
+        gm_planet (_type_, optional): _description_. Defaults to cnst.gm_earth.
+    """
+    qgeo = geo.QuickRadarGeometry(h_orb, r_planet=r_planet, gm_planet=gm_planet)
+    r_max = qgeo.inc_to_sr(inc_max)
+
+def calc_analysis_time(h_orb, inc_max, f0, PRF, n_amb=3, r_planet=cnst.r_earth, gm_planet=cnst.gm_earth):
+    """_summary_
+
+    Args:
+        h_orb (float): orbit height
+        inc_max (float): maximum angle of incidence in radian
+        r_planet (float, optional): _description_. Defaults to cnst.r_earth.
+        f0 (float): carrier frequency
+        PRF (float): pulse repetition frequency
+        n_amb (int, optional): number of ambuguities considered. Defaults to 3.
+        gm_planet (float, optional): _description_. Defaults to cnst.gm_earth.
+    """
+    qgeo = geo.QuickRadarGeometry(h_orb, r_planet=r_planet, gm_planet=gm_planet)
+    r_max = qgeo.inc_to_sr(inc_max)
+    v_orb = drorb.orbit_to_vel(h_orb, r_planet=r_planet, gm_planet=gm_planet)
+    v_grd = drorb.orbit_to_vel(h_orb, r_planet=r_planet, gm_planet=gm_planet, ground=True)
+    # Doppler rate
+    wl = cnst.speed_of_light / f0
+    Ka = v_orb * v_grd / r_max * 2 / wl
+    t_a =  (2*n_amb+1) * PRF /  Ka
+    return t_a
