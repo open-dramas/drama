@@ -1,5 +1,5 @@
 # from __future__ import absolute_import, division, print_function
-
+#%%
 import numexpr as ne
 import numpy as np
 import scipy.interpolate as interpol
@@ -1366,18 +1366,27 @@ if __name__ == '__main__':
                        type_a="phased_array",
                        type_e="phased_array",
                        element_pattern=None,
-                       La=3.16,
+                       La=3.15,
                        Le=1.0,
                        Nel_e=20,
-                       Nel_a=4)
+                       Nel_a=3)
     patternc = pattern(5.4e9,
                       type_a="phased_array",
                       type_e="phased_array",
                       element_pattern=None,
-                      La=2.4,
+                      La=2.1,
                       Le=1.0,
                       Nel_e=20,
                       Nel_a=3)
+    patternc_s = pattern(5.4e9,
+                      type_a="phased_spacedarray",
+                      type_e="phased_array",
+                      element_pattern=None,
+                      La=1.05,
+                      spacing_a=2.10,
+                      Le=1.0,
+                      Nel_e=20,
+                      Nel_a=2)
     pattern1 = pattern(5.4e9,
                        type_a="phased_array",
                        type_e="phased_array",
@@ -1404,17 +1413,29 @@ if __name__ == '__main__':
                        La=5.0,
                        Le=1.0,
                        Nel_e=1,
-                       Nel_a=3, wa=[0.7, 1, 0.7])
+                       Nel_a=3, 
+                       wa=[1, 1, 1])
 
     pattern4 = pattern(5.4e9,
                        type_a="phased_spacedarray",
                        type_e="element",
                        element_pattern=pattern0,
                        spacing_a=4.5,
+                       La=3.15,
+                       Le=1.0,
+                       Nel_e=1,
+                       Nel_a=3)
+    
+    pattern5 = pattern(5.4e9,
+                       type_a="phased_spacedarray",
+                       type_e="element",
+                       element_pattern=[pattern0, patternc_s, pattern0],
+                       spacing_a=4.5,
                        La=5.0,
                        Le=1.0,
                        Nel_e=1,
-                       Nel_a=2)
+                       Nel_a=3, 
+                       wa=[1, 1, 1])
 
 #%%
     az = np.linspace(-2,2,1000)
@@ -1427,6 +1448,11 @@ if __name__ == '__main__':
     #plt.figure()
     pattern3.plot_azimuth(np.radians(az), squint_rad=np.radians(0.25))
     type(pattern3.element_pattern)
+    pattern4.plot_azimuth(np.radians(az), squint_rad=np.radians(0.25))
+    pattern5.plot_azimuth(np.radians(az), squint_rad=np.radians(0.25))
+    type(pattern4.element_pattern)
+    for patt in [pattern0, pattern2, pattern3, pattern4, pattern5]:
+        print(patt.G0)
 
 #%%
     el = np.linspace(-5,5,1000)
