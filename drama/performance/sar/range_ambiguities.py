@@ -17,6 +17,7 @@ from drama.performance.sar.sar_performance_common import (
     define_tx_ant,
     define_rx_ant,
     plot_pattern,
+    calc_analysis_time,
 )
 
 from drama.geo.geo_history import GeoHistory
@@ -196,6 +197,11 @@ class RASR(RASRdata):
         use_ne=True,
         az_sampling=None,
         bistatic=True,
+        r_planet=cnst.r_earth,
+        gm_planet=cnst.gm_earth,
+        aei=None,
+        ellipsoid=None,
+        orb_type="sunsync"
         verbosity=1,
     ):
         """ Computes azimuth ambiguities for single-channel systems. The operation
@@ -226,6 +232,11 @@ class RASR(RASRdata):
             :param dsr: slant-range step ised in interpolation of geohist
             :param use_ne: True if you want to use numexpr to speed things up a bit
             :param az_sampling: azimuth sampling frequency used for simulation
+            :r_planet : Defaults to Earth's radius
+            :gm_planet : Defaults to Earth's
+            :aei: None or tuple. If not None, a tuple with the semi-major axis, the eccentricity and the inclination
+            :ellipsoid: float or tuple, optional values to override WGS84 Ellispoid (use a float for a spherical planet)
+            :orb_type : Optional orbital type
             :param verbosity: how much info you want to have
 
         """
@@ -271,18 +282,38 @@ class RASR(RASRdata):
             dau = conf.formation_primary.dau[0]
         else:
             dau = 0
+        # ghist = GeoHistory(
+        #     conf,
+        #     tilt=txcnf.tilt,
+        #     tilt_b=rxcnf.tilt,
+        #     latitude=0,
+        #     bistatic=bistatic,
+        #     dau=dau,
+        #     inc_range=inc_range + np.array([-10, 20]),
+        #     inc_swth=incs[swth],
+        #     verbosity=verbosity,
+        # )
         ghist = GeoHistory(
             conf,
             tilt=txcnf.tilt,
             tilt_b=rxcnf.tilt,
-            latitude=0,
+            latitude=10,
             bistatic=bistatic,
             dau=dau,
-            inc_range=inc_range + np.array([-10, 20]),
-            inc_swth=incs[swth],
+            inc_range=inc_range + + np.array([-10, 20]),
             verbosity=verbosity,
-        )
+            n_la_pts=400,
+            r_planet=r_planet,
+            gm_planet=gm_planet,
+            aei=aei,
+            ellipsoid=ellipsoid,
+            orb_type=orb_type,
+            t_analysis = Tanalysis + calc_analysis_time(conf.orbit.Horb, np.radians(inc_v.max()),
+                                                        conf.sar.f0, PRF,
+                                                        r_planet=r_planet, gm_planet=gm_planet,
+                                                        n_amb=1)
 
+    )
         self.info.msg("Compute Patterns", 1)
         if hasattr(txcnf, "wa_tx"):
             wa_tx = txcnf.wa_tx
