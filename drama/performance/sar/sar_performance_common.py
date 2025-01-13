@@ -294,6 +294,15 @@ def define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysi
             rel_ant = []
             for elcnf__ in rxcnf.element_pattern:
                 elcnf_ = getattr(conf, elcnf__)
+                # Check for antenna spacing
+                if hasattr(elcnf_, "azimuth_spacing"):
+                    spacing_a = elcnf_.azimuth_spacing
+                else:
+                    spacing_a = elcnf_.La  # makes a regular array
+                if hasattr(elcnf_, "elevation_spacing"):
+                    spacing_e = elcnf_.elevation_spacing
+                else:
+                    spacing_e = elcnf_.Le  # makes a regular array
                 rel_ant_ = pattern(conf.sar.f0,
                                     type_a=elcnf_.type_a,
                                     type_e=elcnf_.type_e,
@@ -304,6 +313,8 @@ def define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysi
                                     Nel_e=elcnf_.Ne,
                                     wa=elcnf_.wa_rx,
                                     we=elcnf_.we_rx,
+                                    spacing_a=spacing_a,
+                                    spacing_e=spacing_e,
                                     steering_rate=steering_rates[swth],
                                     Tanalysis=Tanalysis)
                 rel_ant.append(rel_ant_)
