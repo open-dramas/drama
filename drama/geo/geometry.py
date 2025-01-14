@@ -459,7 +459,7 @@ def look_to_sr(theta_l, orbit_alt, r_planet=const.r_earth):
     )
 
 
-def sr_to_geo(slant_range, orbit_alt, r_planet=const.r_earth, m_planet=const.m_earth):
+def sr_to_geo(slant_range, orbit_alt, r_planet=const.r_earth, gm_planet=const.gm_earth):
     """Calculates zero Doppler interpolated SAR geometric parameters given a
         set of slant range points
 
@@ -471,7 +471,7 @@ def sr_to_geo(slant_range, orbit_alt, r_planet=const.r_earth, m_planet=const.m_e
         Satellite orbit altitude
     r_planet :
         radious of planet, defaults to Earth's radius
-    m_planet :
+    gm_planet :
         mass of planet, defaults to Earth's mass
 
     Returns
@@ -485,7 +485,7 @@ def sr_to_geo(slant_range, orbit_alt, r_planet=const.r_earth, m_planet=const.m_e
     theta_i = look_to_inc(theta_l, orbit_alt, r_planet=r_planet)
     delta_theta = theta_i - theta_l
     r_track = np.cos(delta_theta) * r_planet
-    v_orb = orbit_to_vel(orbit_alt, r_planet=r_planet, m_planet=m_planet)
+    v_orb = orbit_to_vel(orbit_alt, r_planet=r_planet, gm_planet=gm_planet)
     b = v_orb**2 * r_track / (r_planet + orbit_alt)
 
     # Calculate Ground Range and Slant Range
