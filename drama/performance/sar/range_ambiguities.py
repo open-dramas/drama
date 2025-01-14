@@ -201,7 +201,7 @@ class RASR(RASRdata):
         gm_planet=cnst.gm_earth,
         aei=None,
         ellipsoid=None,
-        orb_type="sunsync"
+        orb_type="sunsync",
         verbosity=1,
     ):
         """ Computes azimuth ambiguities for single-channel systems. The operation
