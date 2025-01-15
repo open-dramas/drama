@@ -424,7 +424,8 @@ class RASR(RASRdata):
             v_b = v
         # Delta Doppler to ambiguities
         if hasattr(rxcnf, "trickedDBF"):
-            if hasattr(rxcnf, "DBF"):
+            if hasattr(rxcnf, "DBF"): 
+                # PLD 15/01/2025 this is probably broken
                 if rxcnf.DBF:
                     dfamb = np.array([-PRF, 0, PRF]).reshape((1, 3))
                     for n_amb in np.arange(Namb):
@@ -440,21 +441,21 @@ class RASR(RASRdata):
                         np.concatenate(
                             (
                                 np.arange(-n_amb_az, 0),
-                                np.arange(1, n_amb_az + 1),
+                                np.arange(0, n_amb_az + 1),
                             )
-                        ).reshape((1, 2 * n_amb_az))
+                        ).reshape((1, 2 * n_amb_az + 1))
                     )
             else:
                 dfamb = PRFaz * (
                     np.concatenate(
-                        (np.arange(-n_amb_az, 0), np.arange(1, n_amb_az + 1))
-                    ).reshape((1, 2 * n_amb_az))
+                        (np.arange(-n_amb_az, 0), np.arange(0, n_amb_az + 1))
+                    ).reshape((1, 2 * n_amb_az + 1))
                 )
         else:
             dfamb = PRFaz * (
                 np.concatenate(
-                    (np.arange(-n_amb_az, 0), np.arange(1, n_amb_az + 1))
-                ).reshape((1, 2 * n_amb_az))
+                    (np.arange(-n_amb_az, 0), np.arange(0, n_amb_az + 1))
+                ).reshape((1, 2 * n_amb_az + 1))
             )
 
         la_amb_out = np.zeros_like(RASupr_out)
@@ -680,6 +681,7 @@ class RASR(RASRdata):
                 s1_pat_amb, xpat = tx_ant.pat_2D(
                     v_amb, u_amb, grid=False, squint_rad=squint
                 )
+                # print(s1_pat_amb.shape)
                 for i_az_amb in range(-n_amb_az, n_amb_az + 1):
                     s1_pat_amb[i_az_amb][bad] = 0
                 s1_pat_ambs.append(s1_pat_amb)
@@ -775,7 +777,7 @@ class RASR(RASRdata):
                         inc_range[1],
                     ]
                     plt.imshow(
-                        trtls.db(np.abs(s1_pat_amb[:, ind, :]) ** 2),
+                        trtls.db(np.abs(s1_pat_ambs[ind][n_amb_az, :, :]) ** 2), # Show the pattern of the zeroeth range ambiguity
                         origin="lower",
                         extent=extent,
                         aspect="auto",
