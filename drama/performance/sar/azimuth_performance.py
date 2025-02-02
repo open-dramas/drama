@@ -847,7 +847,7 @@ def calc_aasr(
             #            plt.plot(dDop[25,:], trtls.db(AASRt[25]))
 
         # Plots
-        title = "%s, sw%i, $\Delta t_{az}$=%4.2f s" % (
+        title = r"%s, sw%i, $\Delta t_{az}$=%4.2f s" % (
             short_name,
             swth + 1,
             t_in_b,
@@ -1003,7 +1003,7 @@ def calc_aasr(
                     plt.plot(
                         inc_v,
                         trtls.db(aasr_tap_out[t_in_b_ind]),
-                        label=("Intr. $\Delta t_{az}$=%4.2f s" % t_in_b),
+                        label=(r"Intr. $\Delta t_{az}$=%4.2f s" % t_in_b),
                     )
                     # plt.plot(inc_v, trtls.db(AASR_tap_out[t_in_b_ind]), '--',
                     #         label=("Tap. coef. %3.2f" % proc_tap[swth]))
@@ -1012,7 +1012,7 @@ def calc_aasr(
                     plt.plot(
                         inc_v,
                         trtls.db(aasr_tot),
-                        label=("Intr. $\Delta t_{az}$=%4.2f s" % t_in_b),
+                        label=(r"Intr. $\Delta t_{az}$=%4.2f s" % t_in_b),
                     )
             plt.grid(True)
             plt.legend(loc="best")
@@ -1182,6 +1182,8 @@ def calc_nesz(
         dau = conf.formation_primary.dau[0]
     else:
         dau = 0
+
+        
     ghist = GeoHistory(
         conf,
         tilt=txcnf.tilt,
@@ -1388,7 +1390,7 @@ def calc_nesz(
             nesz_tap_out[t_in_b_ind, :] = nesz_tap
 
         # Plots
-        title = "%s, sw%i, $\Delta t_{az}$=%4.2f s" % (
+        title = r"%s, sw%i, $\Delta t_{az}$=%4.2f s" % (
             short_name,
             swth + 1,
             t_in_b,
@@ -1431,14 +1433,14 @@ def calc_nesz(
                 plt.plot(
                     inc_v,
                     nesz_tap_out[t_in_b_ind],
-                    label=("Intr. $\Delta t_{az}$=%4.2f s" % t_in_b),
+                    label=(r"Intr. $\Delta t_{az}$=%4.2f s" % t_in_b),
                 )
 
             else:
                 plt.plot(
                     inc_v,
                     nesz,
-                    label=("Intr. $\Delta t_{az}$=%4.2f s" % t_in_b),
+                    label=(r"Intr. $\Delta t_{az}$=%4.2f s" % t_in_b),
                 )
         plt.grid(True)
         plt.legend(loc="best")
