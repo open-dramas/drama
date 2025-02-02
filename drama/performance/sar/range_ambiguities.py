@@ -50,6 +50,8 @@ class RASRdata(object):
         conf,
         modename,
         swth,
+        pattern=None,
+        pattern_amb=None,
     ):
         self.la_v = la_v
         self.inc_v = inc_v
@@ -60,6 +62,8 @@ class RASRdata(object):
         self.modename = modename
         self.swth = swth
         self.t_in_burst = t_in_burst
+        self.pattern = pattern
+        self.pattern_amb = pattern_amb
 
     @classmethod
     def from_file(cls, filename):
@@ -74,6 +78,8 @@ class RASRdata(object):
             data.conf,
             data.modename,
             data.swth,
+            pattern=data.pattern,
+            pattern_amb=data.pattern_amb
         )
 
     @classmethod
@@ -268,9 +274,9 @@ class RASR(RASRdata):
         inc_range = incs[swth]
         inc_v = np.linspace(incs[swth, 0], incs[swth, 1])
         # self.inc_v = inc_v
-        la_v = geo.inc_to_look(np.radians(inc_v), conf.orbit.Horb)
-        inc_ve = np.linspace(incs[swth, 0] - 2, incs[swth, 1] + 1)
-        la_ve = geo.inc_to_look(np.radians(inc_ve), conf.orbit.Horb)
+        la_v = geo.inc_to_look(np.radians(inc_v), conf.orbit.Horb, r_planet=r_planet)
+        inc_ve = np.linspace(incs[swth, 0] - inc_range[0] + 0.1, incs[swth, 1] + 1)
+        la_ve = geo.inc_to_look(np.radians(inc_ve), conf.orbit.Horb, r_planet=r_planet)
         try:
             txcnf = getattr(conf, txname)
             rxcnf = getattr(conf, rxname)
@@ -300,7 +306,7 @@ class RASR(RASRdata):
             latitude=10,
             bistatic=bistatic,
             dau=dau,
-            inc_range=inc_range + + np.array([-10, 20]),
+            inc_range=inc_range + np.array([-10, 10]),
             verbosity=verbosity,
             n_la_pts=400,
             r_planet=r_planet,
@@ -321,14 +327,10 @@ class RASR(RASRdata):
             wa_tx = 1
         if tx_ant is None:
             tx_ant = define_tx_ant(conf, txname, modename, swth, la_v, Tanalysis, self.info)
- 
-
         else:
             print("calc_rasr: using supplied tx pattern")
         if rx_ant is None:
             rx_ant = define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysis, self.info)
-           
-
         else:
             print("calc_rasr: using supplied rx pattern")
 
@@ -841,6 +843,8 @@ class RASR(RASRdata):
             conf,
             modename,
             swth,
+            pattern=tw_pat,
+            pattern_amb=tw_pat_ambs,
         )
         # RASRdata.__init__(self, la_v, inc_v, RASupr_out, RASupr_tap_out, conf)
         self.tx_pat = s1_pat
@@ -876,5 +880,7 @@ class RASR(RASRdata):
             self.conf,
             self.modename,
             self.swth,
+            pattern_amb=self.pattern_amb,
+            pattern=self.pattern,
         )
         save_object(data, filename)
