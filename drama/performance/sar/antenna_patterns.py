@@ -1,7 +1,9 @@
-# from __future__ import absolute_import, division, print_function
 #%%
+from math import isclose
+
 import numexpr as ne
 import numpy as np
+import numpy.typing as npt
 import scipy.interpolate as interpol
 from matplotlib import pyplot as plt
 from scipy.constants import c
@@ -954,12 +956,12 @@ class pattern:
             self.a_eff = (la * le) * la_eff * le_eff
             self.g0 = np.sqrt(4 * np.pi * self.a_eff / (self.wavelength ** 2))
 
-    def elevation(self, ang, field=True, use_ne=False, steer_rad=None):
+    def elevation(self, v: npt.NDArray | float, field=True, use_ne=False, steer_rad=None):
         """Returns elevation normalized pattern
 
         Parameters
         ----------
-        ang :
+        v : npt.NDArray | float
             angle in radians
         field :
             return field if True, intensity if False (Default value = True)
@@ -972,24 +974,22 @@ class pattern:
 
         Returns
         -------
-
         """
-        if use_ne:
-            tilt = self.tilt
-            sin_rang = ne.evaluate("sin(ang - tilt)")
-        else:
-            sin_rang = np.sin(ang - self.tilt)
+        if not isclose(self.tilt, 0):
+            if use_ne:
+                tilt = self.tilt
+                v = ne.evaluate("sin(arcsin(v) - tilt)")
+            else:
+                v = np.sin(np.arcsin(v) - self.tilt)
         if steer_rad is None:
             sin_steer_rad = np.sin(self.rel0)
         else:
             sin_steer_rad = np.sin(steer_rad)
         we_used = self.we
-        #print(type(self.element_pattern))
-
         if type(self.element_pattern) == pattern:
             # FIXME: we need to account for the fact that different elements have
             # different gains g0.
-            el_pat = self.element_pattern.func_e(sin_rang - sin_steer_rad,
+            el_pat = self.element_pattern.func_e(v - sin_steer_rad,
                                                  self.element_pattern.Le,
                                                  self.f0,
                                                  self.element_pattern.Ne,
@@ -1003,7 +1003,7 @@ class pattern:
             el_pat = []
             we_used = w2ww(self.Ne, 1)
             for element_pattern in self.element_pattern:
-                el_pat_ = element_pattern.func_e(sin_rang - sin_steer_rad,
+                el_pat_ = element_pattern.func_e(v - sin_steer_rad,
                                                  element_pattern.Le,
                                                  self.f0,
                                                  element_pattern.Ne,
@@ -1021,7 +1021,7 @@ class pattern:
                 # we do not have an array in elevation, this could change in the future
                 # but this is all complicated enough
                 element_pattern = self.element_pattern[0]
-                el_pat = element_pattern.func_e(sin_rang - sin_steer_rad,
+                el_pat = element_pattern.func_e(v - sin_steer_rad,
                                                 element_pattern.Le,
                                                 self.f0,
                                                 element_pattern.Ne,
@@ -1037,7 +1037,7 @@ class pattern:
                 pat = el_pat
         else:
             pat = self.func_e(
-                sin_rang - sin_steer_rad,
+                v - sin_steer_rad,
                 self.Le,
                 self.f0,
                 self.Ne,
@@ -1052,7 +1052,7 @@ class pattern:
             if self.el_offset != 0:
                 # Add linear phase
                 # Check sign!
-                phase = self.k0 * self.el_offset * sin_rang
+                phase = self.k0 * self.el_offset * v
                 pat = pat * np.exp(1j * phase)
             pat = pat.astype(np.complex64)
             xpat = pat * self.xpol2cpol
@@ -1060,13 +1060,13 @@ class pattern:
             xpat = pat * np.abs(self.xpol2cpol)**2
         return pat, xpat
 
-    def azimuth(self, ang, field=True, squint_rad=None, use_ne=False):
+    def azimuth(self, u: npt.NDArray | float, field=True, squint_rad=None, use_ne=False):
         """Returns azimuth normalized pattern
 
         Parameters
         ----------
-        ang :
-            angle in radians
+        u : npt.NDArray | float
+            u antenna coordinate, ie the direction cosine along azimuth, in U/V space.
         field :
             return field if True, intensity if False (Default value = True)
         squint_rad :
@@ -1087,14 +1087,10 @@ class pattern:
             squint = self.squint
         else:
             squint = squint_rad
-        if use_ne:
-            sin_ang = ne.evaluate("sin(ang)")
-        else:
-            sin_ang = np.sin(ang)
         pat_norm = 1
         wa_used = self.wa
         if type(self.element_pattern) == pattern:
-            el_pat = self.element_pattern.func_a(ang,
+            el_pat = self.element_pattern.func_a(u,
                                                  self.element_pattern.La,
                                                  self.f0,
                                                  self.element_pattern.Na,
@@ -1111,7 +1107,7 @@ class pattern:
             wa_used = w2ww(self.Na, 1)
             for ind in range(len(self.element_pattern)):
                 element_pattern = self.element_pattern[ind]
-                el_pat_ = element_pattern.func_a(ang,
+                el_pat_ = element_pattern.func_a(u,
                                                  element_pattern.La,
                                                  self.f0,
                                                  element_pattern.Na,
@@ -1132,7 +1128,7 @@ class pattern:
                 # we do not have an array in elevation, this could change in the future
                 # but this is all complicated enough
                 element_pattern = self.element_pattern[0]
-                el_pat_ = element_pattern.func_a(ang,
+                el_pat_ = element_pattern.func_a(u,
                                                  element_pattern.La,
                                                  self.f0,
                                                  element_pattern.Na,
@@ -1151,7 +1147,7 @@ class pattern:
                 pat = el_pat
         else:
             pat = self.func_a(
-                ang,
+                u,
                 self.La,
                 self.f0,
                 self.Na,
@@ -1165,7 +1161,7 @@ class pattern:
             )
         if field:
             if self.az_offset != 0:
-                phase = self.k0 * self.az_offset * sin_ang
+                phase = self.k0 * self.az_offset * u
                 pat = pat * np.exp(1j * phase)
             pat = pat.astype(np.complex64)
             xpat = pat * self.xpol2cpol
@@ -1173,13 +1169,13 @@ class pattern:
             xpat = pat * np.abs(self.xpol2cpol)**2
         return pat, xpat
 
-    def plot_azimuth(self, ang, squint_rad=None, vmin=-40):
+    def plot_azimuth(self, u, squint_rad=None, vmin=-40):
         """Plots the normalized azimuth pattern
 
         Parameters
         ----------
-        ang :
-            angle in radians
+        u : npt.NDArray | float
+            u antenna coordinate, ie the direction cosine along azimuth, in U/V space.
         squint_rad :
             overides init squint. If it is a vector then
             it will be combined with ang, following numpy
@@ -1194,21 +1190,22 @@ class pattern:
         -------
 
         """
-        apat = self.azimuth(ang, squint_rad=squint_rad)
+        apat = self.azimuth(u, squint_rad=squint_rad)
         plt.figure()
         apatdb = 10 * np.log10(np.abs(apat[0]) ** 2)
-        plt.plot(np.degrees(ang), apatdb)
+        azimuth_ang = np.rad2deg(np.arcsin(u))
+        plt.plot(azimuth_ang, apatdb)
         plt.xlabel("Azimuth angle [deg]")
         plt.title("One-way azimuth pattern")
         ax = plt.gca()
         ax.set_ylim((vmin, 6))
-        ax.set_xlim((np.degrees(ang).min(), np.degrees(ang).max()))
+        ax.set_xlim((azimuth_ang.min(), azimuth_ang.max()))
         plt.grid(True)
 
     def pat_2D(
         self,
-        el_ang,
-        az_ang,
+        v: npt.NDArray | float,
+        u: npt.NDArray | float,
         field=True,
         grid=True,
         squint_rad=None,
@@ -1219,10 +1216,10 @@ class pattern:
 
         Parameters
         ----------
-        el_ang :
-            elevation angle in radians
-        az_ang :
-            azimuth angle in radians
+        v : npt.NDArray | float
+            v antenna coordinate, ie the direction cosine along elevation, in U/V space.
+        u : npt.NDArray | float
+            u antenna coordinate, ie the direction cosine along azimuth, in U/V space.
         field :
             return field if True, intensity if False (Default value = True)
         squint_rad :
@@ -1245,10 +1242,10 @@ class pattern:
 
         """
         az, xaz = self.azimuth(
-            az_ang, field=field, squint_rad=squint_rad, use_ne=use_ne
+            u, field=field, squint_rad=squint_rad, use_ne=use_ne
         )
         el, xel = self.elevation(
-            el_ang, field=field, use_ne=use_ne, steer_rad=steer_rad
+            v, field=field, use_ne=use_ne, steer_rad=steer_rad
         )
         if grid:
             pat = az.reshape((az.size, 1)) * el.reshape((1, el.size))
@@ -1289,7 +1286,7 @@ class pattern:
 
         # Now we want to normalize them with respect to elevation cut
         if az_norm:
-            elpat, elxpat = self.elevation(la_ref)
+            elpat, elxpat = self.elevation(v.T)
             return (
                 pat / elpat.reshape((elpat.size, 1)),
                 xpat / elxpat.reshape((elxpat.size, 1)),
@@ -1413,7 +1410,7 @@ if __name__ == '__main__':
                        La=5.0,
                        Le=1.0,
                        Nel_e=1,
-                       Nel_a=3, 
+                       Nel_a=3,
                        wa=[1, 1, 1])
 
     pattern4 = pattern(5.4e9,
@@ -1425,34 +1422,52 @@ if __name__ == '__main__':
                        Le=1.0,
                        Nel_e=1,
                        Nel_a=3)
-    
-    pattern5 = pattern(5.4e9,
-                       type_a="phased_spacedarray",
-                       type_e="element",
-                       element_pattern=[pattern0, patternc_s, pattern0],
-                       spacing_a=4.5,
-                       La=5.0,
+
+    pattern4 = pattern(5.4e9,
+                       type_a="sinc",
+                       type_e="sinc",
+                       element_pattern=None,
+                       La=1.5,
                        Le=1.0,
                        Nel_e=1,
-                       Nel_a=3, 
-                       wa=[1, 1, 1])
+                       Nel_a=1)
+
+    pattern5 = pattern(5.4e9,
+                       type_a="phased_array",
+                       type_e="element",
+                       element_pattern=None,
+                       La=4.5,
+                       Le=1.0,
+                       Nel_e=1,
+                       Nel_a=3)
+
+    # pattern5 = pattern(5.4e9,
+    #                    type_a="phased_spacedarray",
+    #                    type_e="element",
+    #                    element_pattern=None,
+    #                    spacing_a=1.5,
+    #                    La=1.5,
+    #                    Le=1.0,
+    #                    Nel_e=1,
+    #                    Nel_a=3,
+    #                    wa=[1, 1, 1])
 
 #%%
     az = np.linspace(-2,2,1000)
-    plt.figure()
-    pattern0.plot_azimuth(np.radians(az), squint_rad=np.radians(0.25))
+    u = np.sin(np.deg2rad(az))
+    pattern0.plot_azimuth(u, squint_rad=np.radians(0.25))
     # plt.figure()
     # pattern1.plot_azimuth(np.radians(az), squint_rad=np.radians(0.5))
-    plt.figure()
-    pattern2.plot_azimuth(np.radians(az), squint_rad=np.radians(0.25))
+    pattern2.plot_azimuth(u, squint_rad=np.radians(0.25))
     #plt.figure()
-    pattern3.plot_azimuth(np.radians(az), squint_rad=np.radians(0.25))
+    pattern3.plot_azimuth(u, squint_rad=np.radians(0.25))
     type(pattern3.element_pattern)
-    pattern4.plot_azimuth(np.radians(az), squint_rad=np.radians(0.25))
-    pattern5.plot_azimuth(np.radians(az), squint_rad=np.radians(0.25))
+    pattern4.plot_azimuth(u, squint_rad=0)
+    pattern5.plot_azimuth(u, squint_rad=np.radians(0.25))
     type(pattern4.element_pattern)
     for patt in [pattern0, pattern2, pattern3, pattern4, pattern5]:
         print(patt.G0)
+    plt.show()
 
 #%%
     el = np.linspace(-5,5,1000)
