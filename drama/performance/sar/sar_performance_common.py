@@ -240,25 +240,34 @@ def define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysi
         else:
             c0 = rxcnf.wa_rx
             Na = rxcnf.Na
-            wa_rx = c0 - (1 - c0) * np.cos(
-                2 * np.pi * np.arange(Na) / (Na - 1)
-            )
+            if Na > 1:
+                wa_rx = c0 - (1 - c0) * np.cos(
+                    2 * np.pi * np.arange(Na) / (Na - 1)
+                )
+            else:
+                wa_rx = c0
     else:
         wa_rx = 1
     if hasattr(mcnf, "we_rx"):
         # Do something
         c0 = mcnf.we_rx[swth]
         Ne = rxcnf.Ne
-        we_rx = c0 - (1 - c0) * np.cos(2 * np.pi * np.arange(Ne) / (Ne - 1))
+        if Ne > 1:
+            we_rx = c0 - (1 - c0) * np.cos(2 * np.pi * np.arange(Ne) / (Ne - 1))
+        else:
+            we_rx = c0
     elif hasattr(rxcnf, "we_rx"):
         if type(rxcnf.we_rx) is np.ndarray:
             we_rx = rxcnf.we_rx[swth]
         else:
             c0 = rxcnf.we_rx
             Ne = rxcnf.Ne
-            we_rx = c0 - (1 - c0) * np.cos(
-                2 * np.pi * np.arange(Ne) / (Ne - 1)
-            )
+            if Ne > 1:
+                we_rx = c0 - (1 - c0) * np.cos(
+                    2 * np.pi * np.arange(Ne) / (Ne - 1)
+                )
+            else:
+                we_rx = c0
     else:
         we_rx = 1
 
