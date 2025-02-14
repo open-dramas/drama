@@ -312,7 +312,7 @@ class GeoHistory(object):
             # print(self.v_Dop[:, i_la].min())
             # print(self.v_Dop[:, i_la].max())
             self._v_Dop2t.append(
-                interpol.interp1d(self.v_Dop[:, i_la], t, kind="cubic")
+                interpol.interp1d(self.v_Dop[:, i_la], t, kind="cubic", fill_value="extrapolate")
             )
         endt = time.time()
         if not silent:
