@@ -5,6 +5,7 @@ import numpy as np
 from numpy import deg2rad
 
 import drama.orbits.two_body as d_two_body
+import drama.orbits.keplerian as keplerian
 from drama.constants import r_polar, r_equatorial, gm_earth
 
 
@@ -15,7 +16,7 @@ class TestKepler(unittest.TestCase):
 
         self.semi_latus_vd = 11067.790e3
         self.e_vd = 0.83285
-        self.a_vd = self.semi_latus_vd / (1 - self.e_vd ** 2)
+        self.a_vd = self.semi_latus_vd / (1 - self.e_vd**2)
         self.i_vd = deg2rad(87.87)
         self.raan_vd = deg2rad(227.89)
         self.arg_p_vd = deg2rad(53.38)
@@ -23,8 +24,8 @@ class TestKepler(unittest.TestCase):
 
         self.h_curtis = 80000 * 1e6  # m^2/s
         self.e_curtis = 1.4
-        self.semi_latus_curtis = self.h_curtis ** 2 / gm_earth
-        self.a_curtis = self.semi_latus_curtis / (1 - self.e_curtis ** 2)
+        self.semi_latus_curtis = self.h_curtis**2 / gm_earth
+        self.a_curtis = self.semi_latus_curtis / (1 - self.e_curtis**2)
         self.i_curtis = deg2rad(30)
         self.raan_curtis = deg2rad(40)
         self.arg_p_curtis = deg2rad(60)
@@ -208,8 +209,7 @@ class TestJ2_Kepler(unittest.TestCase):
         np.testing.assert_allclose(r_eci / 1e3, r_eci_expected, atol=self.r_eci_atol)
 
     def test_OrbitalParameters_indexing(self):
-        """Test the indexing of the OrbitalParameters instance returned by j2_keppler.
-        """
+        """Test the indexing of the OrbitalParameters instance returned by j2_keppler."""
         delta_t = np.array([2, 3]) * 3600
         _, orb_p = d_two_body.j2_kepler(
             delta_t, self.a, self.e, self.i, self.raan, self.arg_p, self.true_anomaly
@@ -217,4 +217,38 @@ class TestJ2_Kepler(unittest.TestCase):
         _, orb_p_at_2h = d_two_body.j2_kepler(
             delta_t[0], self.a, self.e, self.i, self.raan, self.arg_p, self.true_anomaly
         )
-        np.testing.assert_allclose(orb_p[0].arg_p, orb_p_at_2h.arg_p, atol=self.r_eci_atol)
+        np.testing.assert_allclose(
+            orb_p[0].arg_p, orb_p_at_2h.arg_p, atol=self.r_eci_atol
+        )
+
+    def test_KeplerianOrbit(self):
+        "Test the initialisation of the KeplerianOrbit class"
+        # Convert the initial mean anomaly to true
+        mean_anomaly_0 = d_two_body.true_anomaly_to_mean(self.e, self.true_anomaly)
+        four_hours_in_s = 4 * 3600
+        kep_orbit = keplerian.KeplerianOrbit(
+            self.e,
+            self.a,
+            np.rad2deg(self.i),
+            np.rad2deg(self.arg_p),
+            np.rad2deg(self.raan),
+            mean_anomaly_0,
+            interval=four_hours_in_s,
+            timestep=four_hours_in_s / 4,
+        )
+        r_eci_expected = self.r_2h  # in km
+        v_eci_expected = self.v_2h  # in km/s
+        np.testing.assert_allclose(
+            kep_orbit.reci[-2] / 1e3, r_eci_expected, atol=self.r_eci_atol
+        )
+        np.testing.assert_allclose(
+            kep_orbit.veci[-2] / 1e3, v_eci_expected, atol=self.v_eci_atol
+        )
+        r_eci_expected = self.r_3h  # in km
+        v_eci_expected = self.v_3h  # in km/s
+        np.testing.assert_allclose(
+            kep_orbit.reci[-1] / 1e3, r_eci_expected, atol=self.r_eci_atol
+        )
+        np.testing.assert_allclose(
+            kep_orbit.veci[-1] / 1e3, v_eci_expected, atol=self.v_eci_atol
+        )
