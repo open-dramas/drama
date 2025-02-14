@@ -343,13 +343,13 @@ class KeplerianOrbit(object):
         )
         # FIXME: this is nonsensical if not on Earth as it assumes Earth's ellipsoid.
         llh = geo.ecef_to_geodetic(recf)
-        lat_arr = llh[:, 0]
-        lon_arr = llh[:, 1]
-        altitude = llh[:, 2]
+        lat_arr = llh[..., 0]
+        lon_arr = llh[..., 1]
+        altitude = llh[..., 2]
 
         # geocentric distance
-        r_abs = np.sqrt(reci[:, 0] ** 2.0 + reci[:, 1] ** 2.0 + reci[:, 2] ** 2.0)
-        r = (
+        r_abs = np.sqrt(reci[..., 0] ** 2.0 + reci[..., 1] ** 2.0 + reci[..., 2] ** 2.0)
+        r_all = (
             self.a
             * (1 - (self.e ** 2))
             / (1 + (self.e * np.cos(orbital_parameters.true_anomaly)))
