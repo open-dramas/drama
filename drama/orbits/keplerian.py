@@ -69,7 +69,6 @@ class KeplerianOrbit(object):
         interval=None,
         timestep=1.0,
         starttime=0.0,
-        offset_time=0.0,
         adjust_ascending_node=True,
         verbose=False,
         perigee_drift=False,
@@ -109,7 +108,6 @@ class KeplerianOrbit(object):
             self.interval = interval
         self.timestep = timestep
         self.starttime = starttime
-        self.offset_time = offset_time
         self.adjust_ascending_node = adjust_ascending_node
         # Init output variables just to avoid warnings
         self.timevec = None
@@ -317,7 +315,6 @@ class KeplerianOrbit(object):
             print(" Starttime:      ", self.starttime)
             print(" Duration:       ", self.interval, "days")
             print(" Time increment: ", self.timestep)
-            print(" Offset Time:    ", self.offset_time)
 
         [i_rad, asc_node_rad0, omega_rad0] = np.deg2rad(
             [self.i, self.asc_node, self.omega]
@@ -325,14 +322,11 @@ class KeplerianOrbit(object):
 
         timeduration = self.interval  # timeduration in seconds
 
-        offset = 0
         starttime = self.starttime
         timestep = self.timestep
-        omega_per_dot = self.omega_per_dot
-        tottime = starttime - (offset * timestep)
-        numpoints = int(np.ceil(timeduration / timestep)) + offset  # extra values
+        tottime = starttime
+        numpoints = int(np.ceil(timeduration / timestep))
         timevec = np.arange(numpoints) * timestep + tottime
-
         # convert the initial mean anomaly to true
         true_anomaly_0 = d_two_body.mean_anomaly_to_true(self.e, self.mean_anomaly)
         ((reci, veci), orbital_parameters) = d_two_body.j2_kepler(
@@ -362,28 +356,11 @@ class KeplerianOrbit(object):
         )
         # absolute velocity relative to the planet
         vel_abs = np.sqrt(self.gm_planet * (2.0 / r_abs - 1.0 / self.a))
-
-        # cut back arrays to exact repeat cycle (remove additional time steps)
-        timevec = timevec[offset:]
-
-        reci = reci[offset:, :]
-        recf = recf[offset:, :]
-        veci = veci[offset:, :]
-
         AE = d_two_body.true_anomaly_to_eccentric(
             self.e, orbital_parameters.true_anomaly
         )
-        AE = AE[offset:]
         AM = d_two_body.true_anomaly_to_mean(self.e, orbital_parameters.true_anomaly)
         u_all = orbital_parameters.arg_p + AM
-        AM = AM[offset:]
-        vel_abs = vel_abs[offset:]
-        r_abs = r_abs[offset:]
-        u_all = u_all[offset:]
-        r_all = r[offset:]
-        lon_arr = lon_arr[offset:]
-        lat_arr = lat_arr[offset:]
-        orbital_parameters = orbital_parameters[offset:]
         self.timevec = timevec
         self.reci = reci
         self.recf = recf
