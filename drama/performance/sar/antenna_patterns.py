@@ -315,7 +315,7 @@ def phased_spacedarray(
                 elpat_ = elpat[ind] + np.zeros_like(sin_squint)
             else:
                 elpat_ = elpat[ind]
-            nkd = (k0 * spacing * ind - Lp / 2)
+            nkd = k0 * (spacing * ind - Lp / 2)
             ww_ = ww[0, ind]
             if use_ne:
                 nax = len(sina_s.shape)
@@ -332,7 +332,7 @@ def phased_spacedarray(
         if type(sin_squint) == np.ndarray:
             elpat = elpat + np.zeros_like(sin_squint)
 
-        nkd = (k0 * spacing * np.arange(N) - Lp / 2).reshape((1, N))
+        nkd = (k0 * (spacing * np.arange(N) - Lp / 2)).reshape((1, N))
         if use_ne:
             nax = len(sina_s.shape)
             array_fact = ne.evaluate("sum(ww * exp(1j * nkd * sina_s), axis=1)")
