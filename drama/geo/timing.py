@@ -19,7 +19,7 @@ blind_out = namedtuple(
 
 
 def blind_ranges(
-    angular_range, orbit_h, PRF, duty_cycle, angle_is_look=False, radian=False
+    angular_range, orbit_h, PRF, duty_cycle, angle_is_look=False, radian=False, r_planet=const.r_earth
 ):
     """Code to find the positions of the blind ranges
 
@@ -41,6 +41,8 @@ def blind_ranges(
         Defaults to False
     radian :
         set to True if input and output angles are in radians (Default value = False)
+    r_planet :
+        defaults to Earth's radius.
 
     Returns
     -------
@@ -54,13 +56,13 @@ def blind_ranges(
     else:
         ang_range = np.array(angular_range) * np.pi / 180
     if angle_is_look:
-        inc_range = sargeo.look_to_inc(ang_range, orbit_h)
+        inc_range = sargeo.look_to_inc(ang_range, orbit_h, r_planet=r_planet)
     else:
         inc_range = ang_range
     inc_v = np.arange(
         inc_range[0], inc_range[1], (inc_range[1] - inc_range[0]) / 1000
     )
-    sr_v = sargeo.inc_to_sr(inc_v, orbit_h)
+    sr_v = sargeo.inc_to_sr(inc_v, orbit_h, r_planet=r_planet)
 
     # Find out blind ranges
     delta_r_unamb = const.c / 2 / PRF
@@ -78,8 +80,8 @@ def blind_ranges(
     res = blind_out(
         blind_inc_1 * 180 / np.pi,
         blind_inc_2 * 180 / np.pi,
-        sargeo.inc_to_look(blind_inc_1, orbit_h) * 180 / np.pi,
-        sargeo.inc_to_look(blind_inc_2, orbit_h) * 180 / np.pi,
+        sargeo.inc_to_look(blind_inc_1, orbit_h, r_planet=r_planet) * 180 / np.pi,
+        sargeo.inc_to_look(blind_inc_2, orbit_h, r_planet=r_planet) * 180 / np.pi,
         blind_ranges,
         blind_ranges + delta_r_duty,
     )
@@ -97,6 +99,7 @@ def timing_diagram(
     plot_tx=True,
     plot_echo_incomplete=True,
     plot_nadir=True,
+    r_planet=const.r_earth,
 ):
     """Code to find the positions of the blind ranges
 
@@ -126,6 +129,8 @@ def timing_diagram(
          (Default value = True)
     plot_nadir :
          (Default value = True)
+    r_planet :
+        (Default value = const.r_earth)
 
     Returns
     -------
@@ -139,12 +144,12 @@ def timing_diagram(
     else:
         ang_range = np.array(angular_range) * np.pi / 180
     if angle_is_look:
-        inc_range = sargeo.look_to_inc(ang_range, orbit_h)
+        inc_range = sargeo.look_to_inc(ang_range, orbit_h, r_planet=r_planet)
     else:
         inc_range = ang_range
     inc_v = np.linspace(inc_range[0], inc_range[1], 1000)
     inc_v = inc_v.reshape((inc_v.size, 1))
-    sr_v = sargeo.inc_to_sr(inc_v, orbit_h)
+    sr_v = sargeo.inc_to_sr(inc_v, orbit_h, r_planet=r_planet)
     # Find out blind ranges
     PRF = np.array(PRFs)
     PRF = PRF.reshape((1, PRF.size))
@@ -160,17 +165,17 @@ def timing_diagram(
     sr_win_end = sr_win_start + delta_r
     sr_echowin_end = sr_win_start - delta_r
     (gr_win_start, theta_i_win_start, theta_l_win_start, kk) = sargeo.sr_to_geo(
-        sr_win_start, orbit_h
+        sr_win_start, orbit_h, r_planet=r_planet
     )
     (gr_win_end, theta_i_win_end, theta_l_win_end, kk) = sargeo.sr_to_geo(
-        sr_win_end, orbit_h
+        sr_win_end, orbit_h, r_planet=r_planet
     )
     (
         gr_echowin_end,
         theta_i_echowin_end,
         theta_l_echowin_end,
         kk,
-    ) = sargeo.sr_to_geo(sr_echowin_end, orbit_h)
+    ) = sargeo.sr_to_geo(sr_echowin_end, orbit_h, r_planet=r_planet)
     # sr_v_amb = np.mod(sr_v, delta_r_unamb)
     # blind_mask = np.less(sr_v_amb, delta_r_duty)
     # Nadir return
@@ -187,9 +192,9 @@ def timing_diagram(
         theta_i_nadir_start,
         theta_l_nadir_start,
         kk,
-    ) = sargeo.sr_to_geo(sr_nadir_start, orbit_h)
+    ) = sargeo.sr_to_geo(sr_nadir_start, orbit_h, r_planet=r_planet)
     (gr_nadir_end, theta_i_nadir_end, theta_l_nadir_end, kk) = sargeo.sr_to_geo(
-        sr_nadir_end, orbit_h
+        sr_nadir_end, orbit_h, r_planet=r_planet
     )
     if angle_is_look:
         theta_win_start = theta_l_win_start
@@ -246,7 +251,7 @@ def timing_diagram(
         if angle_is_look:
             tickval = (
                 sargeo.inc_to_gr(
-                    sargeo.look_to_inc(np.radians(tickloc), orbit_h), orbit_h
+                    sargeo.look_to_inc(np.radians(tickloc), orbit_h, r_planet=r_planet), orbit_h, r_planet=r_planet
                 )
                 / 1e3
             )
@@ -264,7 +269,7 @@ def timing_diagram(
     return (ax, ax2, angle_is_look, orbit_h)
 
 
-def mode_on_timing(PRF, start, swathwidth, timing_diagram):
+def mode_on_timing(PRF, start, swathwidth, timing_diagram, r_planet=const.r_earth):
     """
 
     Parameters
@@ -277,6 +282,8 @@ def mode_on_timing(PRF, start, swathwidth, timing_diagram):
     swathwidth :
         swathwidth in meter
     timing_diagram :
+    r_planet:
+        radius of the planet, defaults to Earth's
 
 
     Returns
@@ -288,7 +295,7 @@ def mode_on_timing(PRF, start, swathwidth, timing_diagram):
         print("Start paramter assumed to be ground swath start")
         gr0 = start
         (srs, theta_i_v, theta_l_v) = sargeo.gr_to_geo(
-            np.array([start, start + swathwidth]), orbit_h
+            np.array([start, start + swathwidth]), orbit_h, r_planet=r_planet
         )
         if angle_is_look:
             theta_v = theta_l_v
@@ -296,17 +303,18 @@ def mode_on_timing(PRF, start, swathwidth, timing_diagram):
             theta_v = theta_i_v
     else:
         if angle_is_look:
+            print("Working with look angles")
             gr0 = sargeo.inc_to_gr(
-                sargeo.look_to_inc(np.radians(start), orbit_h), orbit_h
+                sargeo.look_to_inc(np.radians(start), orbit_h, r_planet=r_planet), orbit_h, r_planet=r_planet
             )
             (srs, theta_i_v, theta_l_v) = sargeo.gr_to_geo(
-                np.array([gr0, gr0 + swathwidth]), orbit_h
+                np.array([gr0, gr0 + swathwidth]), orbit_h, r_planet=r_planet
             )
             theta_v = theta_l_v
         else:
-            gr0 = sargeo.inc_to_gr(np.radians(start), orbit_h)
+            gr0 = sargeo.inc_to_gr(np.radians(start), orbit_h, r_planet=r_planet)
             (srs, theta_i_v, theta_l_v) = sargeo.gr_to_geo(
-                np.array([gr0, gr0 + swathwidth]), orbit_h
+                np.array([gr0, gr0 + swathwidth]), orbit_h, r_planet=r_planet
             )
             theta_v = theta_i_v
     ax2.plot([PRF, PRF], np.degrees(theta_v), linewidth=4)
@@ -416,6 +424,7 @@ def timing_windows(
     PRF_max=5000,
     PRF_step=1,
     duty_cycle=0.2,
+    r_planet=const.r_earth
 ):
     """Find the available PRF windows given a specific incidence angle range
 
@@ -435,6 +444,8 @@ def timing_windows(
         quantization interval PRF (Default value = 1)
     duty_cycle :
         duty cycle (0 - 1) (Default value = 0.2)
+    r_planet :
+        Defaults to Earth's radius
 
     Returns
     -------
@@ -446,8 +457,8 @@ def timing_windows(
     wl = const.c / conf.sar.f0
     Horb = conf.orbit.Horb
 
-    sr_near = sargeo.inc_to_sr(np.radians(inc_near), Horb)
-    sr_far = sargeo.inc_to_sr(np.radians(inc_far), Horb)
+    sr_near = sargeo.inc_to_sr(np.radians(inc_near), Horb, r_planet=r_planet)
+    sr_far = sargeo.inc_to_sr(np.radians(inc_far), Horb, r_planet=r_planet)
     sr_swth_width = sr_far - sr_near
 
     PRF_vec = np.arange(PRF_min, PRF_max, PRF_step)

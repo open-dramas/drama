@@ -12,6 +12,7 @@ import drama.constants as cnst
 import drama.geo as geo
 import drama.utils as trtls
 from .antenna_patterns import pattern
+import drama.orbits as drorb
 from drama.geo.geo_history import GeoHistory
 from drama.io import cfg
 from drama.utils.misc import save_object, load_object
@@ -239,25 +240,34 @@ def define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysi
         else:
             c0 = rxcnf.wa_rx
             Na = rxcnf.Na
-            wa_rx = c0 - (1 - c0) * np.cos(
-                2 * np.pi * np.arange(Na) / (Na - 1)
-            )
+            if Na > 1:
+                wa_rx = c0 - (1 - c0) * np.cos(
+                    2 * np.pi * np.arange(Na) / (Na - 1)
+                )
+            else:
+                wa_rx = c0
     else:
         wa_rx = 1
     if hasattr(mcnf, "we_rx"):
         # Do something
         c0 = mcnf.we_rx[swth]
         Ne = rxcnf.Ne
-        we_rx = c0 - (1 - c0) * np.cos(2 * np.pi * np.arange(Ne) / (Ne - 1))
+        if Ne > 1:
+            we_rx = c0 - (1 - c0) * np.cos(2 * np.pi * np.arange(Ne) / (Ne - 1))
+        else:
+            we_rx = c0
     elif hasattr(rxcnf, "we_rx"):
         if type(rxcnf.we_rx) is np.ndarray:
             we_rx = rxcnf.we_rx[swth]
         else:
             c0 = rxcnf.we_rx
             Ne = rxcnf.Ne
-            we_rx = c0 - (1 - c0) * np.cos(
-                2 * np.pi * np.arange(Ne) / (Ne - 1)
-            )
+            if Ne > 1:
+                we_rx = c0 - (1 - c0) * np.cos(
+                    2 * np.pi * np.arange(Ne) / (Ne - 1)
+                )
+            else:
+                we_rx = c0
     else:
         we_rx = 1
 
@@ -293,6 +303,15 @@ def define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysi
             rel_ant = []
             for elcnf__ in rxcnf.element_pattern:
                 elcnf_ = getattr(conf, elcnf__)
+                # Check for antenna spacing
+                if hasattr(elcnf_, "azimuth_spacing"):
+                    spacing_a = elcnf_.azimuth_spacing
+                else:
+                    spacing_a = elcnf_.La  # makes a regular array
+                if hasattr(elcnf_, "elevation_spacing"):
+                    spacing_e = elcnf_.elevation_spacing
+                else:
+                    spacing_e = elcnf_.Le  # makes a regular array
                 rel_ant_ = pattern(conf.sar.f0,
                                     type_a=elcnf_.type_a,
                                     type_e=elcnf_.type_e,
@@ -303,6 +322,8 @@ def define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysi
                                     Nel_e=elcnf_.Ne,
                                     wa=elcnf_.wa_rx,
                                     we=elcnf_.we_rx,
+                                    spacing_a=spacing_a,
+                                    spacing_e=spacing_e,
                                     steering_rate=steering_rates[swth],
                                     Tanalysis=Tanalysis)
                 rel_ant.append(rel_ant_)
@@ -436,3 +457,36 @@ def plot_pattern(
     plt.legend()
 
     plt.savefig(savefile, bbox_inches="tight")
+
+def calc_analysis_time(h_orb, inc_max, r_planet=cnst.r_earth, gm_planet=cnst.gm_earth):
+    """_summary_
+
+    Args:
+        inc_max (float): maximum angle of incidence in radian
+        r_planet (_type_, optional): _description_. Defaults to cnst.r_earth.
+        gm_planet (_type_, optional): _description_. Defaults to cnst.gm_earth.
+    """
+    qgeo = geo.QuickRadarGeometry(h_orb, r_planet=r_planet, gm_planet=gm_planet)
+    r_max = qgeo.inc_to_sr(inc_max)
+
+def calc_analysis_time(h_orb, inc_max, f0, PRF, n_amb=3, r_planet=cnst.r_earth, gm_planet=cnst.gm_earth):
+    """_summary_
+
+    Args:
+        h_orb (float): orbit height
+        inc_max (float): maximum angle of incidence in radian
+        r_planet (float, optional): _description_. Defaults to cnst.r_earth.
+        f0 (float): carrier frequency
+        PRF (float): pulse repetition frequency
+        n_amb (int, optional): number of ambuguities considered. Defaults to 3.
+        gm_planet (float, optional): _description_. Defaults to cnst.gm_earth.
+    """
+    qgeo = geo.QuickRadarGeometry(h_orb, r_planet=r_planet, gm_planet=gm_planet)
+    r_max = qgeo.inc_to_sr(inc_max)
+    v_orb = drorb.orbit_to_vel(h_orb, r_planet=r_planet, gm_planet=gm_planet)
+    v_grd = drorb.orbit_to_vel(h_orb, r_planet=r_planet, gm_planet=gm_planet, ground=True)
+    # Doppler rate
+    wl = cnst.speed_of_light / f0
+    Ka = v_orb * v_grd / r_max * 2 / wl
+    t_a =  (2*n_amb+1) * PRF /  Ka
+    return t_a

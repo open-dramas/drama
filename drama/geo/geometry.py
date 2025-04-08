@@ -293,7 +293,7 @@ class QuickRadarGeometry(object):
         delta_theta = self.__angin(theta_i - theta_l)  # This is now in radians
         r_track = np.cos(delta_theta) * self.r_planet
         v_orb = orbit_to_vel(
-            self.h_orb, r_planet=self.r_planet, m_planet=self.gm_planet
+            self.h_orb, r_planet=self.r_planet, gm_planet=self.gm_planet
         )
         b = v_orb**2 * r_track / (self.r_planet + self.h_orb)
         # Calculate Ground Range and Slant Range
@@ -459,7 +459,7 @@ def look_to_sr(theta_l, orbit_alt, r_planet=const.r_earth):
     )
 
 
-def sr_to_geo(slant_range, orbit_alt, r_planet=const.r_earth, m_planet=const.m_earth):
+def sr_to_geo(slant_range, orbit_alt, r_planet=const.r_earth, gm_planet=const.gm_earth):
     """Calculates zero Doppler interpolated SAR geometric parameters given a
         set of slant range points
 
@@ -471,7 +471,7 @@ def sr_to_geo(slant_range, orbit_alt, r_planet=const.r_earth, m_planet=const.m_e
         Satellite orbit altitude
     r_planet :
         radious of planet, defaults to Earth's radius
-    m_planet :
+    gm_planet :
         mass of planet, defaults to Earth's mass
 
     Returns
@@ -485,7 +485,7 @@ def sr_to_geo(slant_range, orbit_alt, r_planet=const.r_earth, m_planet=const.m_e
     theta_i = look_to_inc(theta_l, orbit_alt, r_planet=r_planet)
     delta_theta = theta_i - theta_l
     r_track = np.cos(delta_theta) * r_planet
-    v_orb = orbit_to_vel(orbit_alt, r_planet=r_planet, m_planet=m_planet)
+    v_orb = orbit_to_vel(orbit_alt, r_planet=r_planet, gm_planet=gm_planet)
     b = v_orb**2 * r_track / (r_planet + orbit_alt)
 
     # Calculate Ground Range and Slant Range
@@ -548,7 +548,7 @@ def gr_to_geo(ground_range, orbit_alt, r_planet=const.r_earth):
 
     """
     # Calculate look/incident angles
-    theta_l = np.linspace(0, max_look_angle(orbit_alt), 500)
+    theta_l = np.linspace(0, max_look_angle(orbit_alt, r_planet=r_planet), 500)
     theta_i = look_to_inc(theta_l, orbit_alt, r_planet=r_planet)
     delta_theta = theta_i - theta_l
 
@@ -955,7 +955,7 @@ def compute_support(r_c, r_d, r_p, fr):
     return spectral_support
 
 
-def pt_get_intersection_ellipsoid(position, direction):
+def pt_get_intersection_ellipsoid(position, direction, ellipsoid=None):
     """Calculate intercept point of antenna look direction with ellipsoid.
 
 
@@ -979,13 +979,20 @@ def pt_get_intersection_ellipsoid(position, direction):
     if direction.ndim == 1:
         direction = direction.reshape((1, 1, 3))
     # Set some default values for earth ellipsoid
-    r_x = const.r_equatorial["wgs84"]  # earth equatorial radius [m]
-    r_y = const.r_equatorial["wgs84"]  # earth equatorial radius [m]
-    r_z = const.r_polar["wgs84"]  # earth radius at pole [m]
-
+    if ellipsoid is None:
+        r_x = const.r_equatorial["wgs84"]  # earth equatorial radius [m]
+        r_y = const.r_equatorial["wgs84"]  # earth equatorial radius [m]
+        r_z = const.r_polar["wgs84"]  # earth radius at pole [m]
+    elif type(ellipsoid) is float:
+        r_x = r_y = r_z = ellipsoid
+    else:
+        r_x = ellipsoid[0]
+        r_y = ellipsoid[1]
+        r_z = ellipsoid[2]
+    # print("Ellipsoid: %f,%f,%f" % (r_x, r_y, r_z))
     # Some initialization
     dir_shape = direction.shape
-
+    #print(direction)
     # Map input arrays to vectors with short names
     # 1st vector is X direction, 2nd is Y and 3rd is Z
 

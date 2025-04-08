@@ -7,7 +7,7 @@ from drama import constants as const
 
 
 def orbit_to_vel(
-    orbit_alt, ground=False, r_planet=const.r_earth, m_planet=const.m_earth
+    orbit_alt, ground=False, r_planet=const.r_earth, gm_planet=const.gm_earth
 ):
     """Calculates orbital/ground velocity assuming circular orbit
 
@@ -19,8 +19,8 @@ def orbit_to_vel(
         If true, returned value will be ground velocity (Default value = False)
     r_planet :
          (Default value = const.r_earth)
-    m_planet :
-         (Default value = const.m_earth)
+    gm_planet :
+         (Default value = const.gm_earth)
 
     Returns
     -------
@@ -28,7 +28,7 @@ def orbit_to_vel(
         Orbital or Ground velocity
 
     """
-    v = np.sqrt(const.G * m_planet / (r_planet + orbit_alt))
+    v = np.sqrt(gm_planet / (r_planet + orbit_alt))
 
     # Convert to ground velocity if needed
     if ground:

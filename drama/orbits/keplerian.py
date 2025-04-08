@@ -69,7 +69,6 @@ class KeplerianOrbit(object):
         interval=None,
         timestep=1.0,
         starttime=0.0,
-        offset_time=0.0,
         adjust_ascending_node=True,
         verbose=False,
         perigee_drift=False,
@@ -97,9 +96,9 @@ class KeplerianOrbit(object):
         else:
             self.omega_per_dot = 0
         # Mean angular motion
-        self.n0 = np.sqrt(const.gm_earth / (self.a ** 3.0))
+        self.n0 = np.sqrt(self.gm_planet / (self.a ** 3.0))
         # Calculate Orbital Period & mean motion
-        self.n0 = np.sqrt(const.gm_earth / (a ** 3.0))
+        #self.n0 = np.sqrt(const.gm_earth / (a ** 3.0))
         self.period = 2 * np.pi / self.n0
         # timeduration = None, timestep = 1, starttime = 0
         if interval is None:
@@ -109,7 +108,6 @@ class KeplerianOrbit(object):
             self.interval = interval
         self.timestep = timestep
         self.starttime = starttime
-        self.offset_time = offset_time
         self.adjust_ascending_node = adjust_ascending_node
         # Init output variables just to avoid warnings
         self.timevec = None
@@ -317,7 +315,6 @@ class KeplerianOrbit(object):
             print(" Starttime:      ", self.starttime)
             print(" Duration:       ", self.interval, "days")
             print(" Time increment: ", self.timestep)
-            print(" Offset Time:    ", self.offset_time)
 
         [i_rad, asc_node_rad0, omega_rad0] = np.deg2rad(
             [self.i, self.asc_node, self.omega]
@@ -325,18 +322,16 @@ class KeplerianOrbit(object):
 
         timeduration = self.interval  # timeduration in seconds
 
-        offset = 0
         starttime = self.starttime
         timestep = self.timestep
-        omega_per_dot = self.omega_per_dot
-        tottime = starttime - (offset * timestep)
-        numpoints = int(np.ceil(timeduration / timestep)) + offset  # extra values
+        tottime = starttime
+        numpoints = int(np.ceil(timeduration / timestep))
         timevec = np.arange(numpoints) * timestep + tottime
-
         # convert the initial mean anomaly to true
         true_anomaly_0 = d_two_body.mean_anomaly_to_true(self.e, self.mean_anomaly)
         ((reci, veci), orbital_parameters) = d_two_body.j2_kepler(
-            timevec, self.a, self.e, i_rad, asc_node_rad0, omega_rad0, true_anomaly_0
+            timevec, self.a, self.e, i_rad, asc_node_rad0, omega_rad0, true_anomaly_0, 
+            r_planet=self.r_planet, gm_planet=self.gm_planet
         )
 
         # find the epochs that correspond to each Δt in timevec
@@ -346,42 +341,26 @@ class KeplerianOrbit(object):
         vecf = geo.eci_to_ecef(veci, epochs) - np.cross(
             np.array([0, 0, omega_earth]), recf
         )
+        # FIXME: this is nonsensical if not on Earth as it assumes Earth's ellipsoid.
         llh = geo.ecef_to_geodetic(recf)
-        lat_arr = llh[:, 0]
-        lon_arr = llh[:, 1]
-        altitude = llh[:, 2]
+        lat_arr = llh[..., 0]
+        lon_arr = llh[..., 1]
+        altitude = llh[..., 2]
 
         # geocentric distance
-        r_abs = np.sqrt(reci[:, 0] ** 2.0 + reci[:, 1] ** 2.0 + reci[:, 2] ** 2.0)
-        r = (
+        r_abs = np.sqrt(reci[..., 0] ** 2.0 + reci[..., 1] ** 2.0 + reci[..., 2] ** 2.0)
+        r_all = (
             self.a
             * (1 - (self.e ** 2))
             / (1 + (self.e * np.cos(orbital_parameters.true_anomaly)))
         )
-        # absolute velocity relative to Earth
-        vel_abs = np.sqrt(const.gm_earth * (2.0 / r_abs - 1.0 / self.a))
-
-        # cut back arrays to exact repeat cycle (remove additional time steps)
-        timevec = timevec[offset:]
-
-        reci = reci[offset:, :]
-        recf = recf[offset:, :]
-        veci = veci[offset:, :]
-
+        # absolute velocity relative to the planet
+        vel_abs = np.sqrt(self.gm_planet * (2.0 / r_abs - 1.0 / self.a))
         AE = d_two_body.true_anomaly_to_eccentric(
             self.e, orbital_parameters.true_anomaly
         )
-        AE = AE[offset:]
         AM = d_two_body.true_anomaly_to_mean(self.e, orbital_parameters.true_anomaly)
         u_all = orbital_parameters.arg_p + AM
-        AM = AM[offset:]
-        vel_abs = vel_abs[offset:]
-        r_abs = r_abs[offset:]
-        u_all = u_all[offset:]
-        r_all = r[offset:]
-        lon_arr = lon_arr[offset:]
-        lat_arr = lat_arr[offset:]
-        orbital_parameters = orbital_parameters[offset:]
         self.timevec = timevec
         self.reci = reci
         self.recf = recf
@@ -413,7 +392,12 @@ class SingleOrbit(object):
     aei : tuple
         tuple with semi-major axis, eccentricity, and inclination
     orb_type : str, optional
-        choose between sunsync and repeat orbit, defaults to "sunsync".
+        choose between sunsync, repeat and free orbit, defaults to "sunsync".
+        "free" works with aei set and takes the at face value (maybe only valid for near-circular orbits)
+    r_planet: float, optional
+        Defaults to Earth's
+    gm_planet: float, optional
+        Defaults to Earth's
     """
 
     def __init__(
@@ -425,6 +409,8 @@ class SingleOrbit(object):
         perigee_drift=False,
         comp_dasc_node=0.0,
         companion_delay=0.0,
+        r_planet=const.r_earth,
+        gm_planet=const.gm_earth
     ):
         """
         Initialise a SingleOrbit.
@@ -441,6 +427,10 @@ class SingleOrbit(object):
         self.norb = nrevs
         self.n_current_orbit = 0
         self.repeat_cycle = ndays
+        self.r_planet = r_planet
+        self.gm_planet = gm_planet
+        if (r_planet != const.r_earth) and (self.gm_planet == const.gm_earth):
+            print("The gm of the planet is likely wrong!")
         if type(aei) is tuple:
             (self.a, self.e, self.i) = aei
             if orb_type == "sunsync":
@@ -449,6 +439,12 @@ class SingleOrbit(object):
             elif orb_type == "repeat":
                 Tao = float(ndays) / nrevs
                 self.Torb = T_sidereal * Tao
+            elif orb_type == "free":
+                n0 = np.sqrt(self.gm_planet / (self.a ** 3))  # mean motion
+                orbit_period = 2 * np.pi / n0
+                self.Torb = orbit_period / 3600
+                print("Orbit period: %f h" % self.Torb)
+
         elif orb_type == "sunsync":
             # Generate parameters for sunsync orbit
             self.Torb = 24.0 * ndays / nrevs  # orbital period [hrs]
@@ -469,7 +465,7 @@ class SingleOrbit(object):
         self.T0 = dateutil.parser.parse("2014-12-05T07:57:25.000000Z")
         if hasattr(self.conf.orbit, "ltan"):
             self.T0 = dateutil.parser.parse(self.conf.orbit.ltan)
-        self.Horb = self.a - const.r_earth
+        self.Horb = self.a - self.r_planet
         self.perigee_drift = perigee_drift
         self.comp_dasc_node = comp_dasc_node
         self.companion_delay = companion_delay
@@ -566,7 +562,7 @@ class SingleOrbit(object):
         omega = self.conf.orbit.omega_p
 
         # Calculate period of one orbit
-        n0 = np.sqrt(const.gm_earth / (a ** 3))  # mean motion
+        n0 = np.sqrt(self.gm_planet / (a ** 3))  # mean motion
         orbit_period = 2 * np.pi / n0  # orbital period [s]
         self.t_orb = orbit_period
         timeduration = 2.1 * orbit_period + self.starttime  # [s]
@@ -585,6 +581,8 @@ class SingleOrbit(object):
                 timestep=self.timestep,
                 starttime=self.starttime,
                 perigee_drift=self.perigee_drift,
+                gm_planet=self.gm_planet,
+                r_planet=self.r_planet
             )
         else:
             self.companion = False
@@ -604,6 +602,8 @@ class SingleOrbit(object):
             timestep=self.timestep,
             starttime=self.starttime,
             perigee_drift=self.perigee_drift,
+            gm_planet=self.gm_planet,
+            r_planet=self.r_planet
         )
         self.keporb = keporb
         if self.companion:

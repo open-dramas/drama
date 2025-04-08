@@ -17,6 +17,7 @@ from drama.performance.sar.sar_performance_common import (
     define_tx_ant,
     define_rx_ant,
     plot_pattern,
+    calc_analysis_time,
 )
 
 from drama.geo.geo_history import GeoHistory
@@ -49,6 +50,8 @@ class RASRdata(object):
         conf,
         modename,
         swth,
+        pattern=None,
+        pattern_amb=None,
     ):
         self.la_v = la_v
         self.inc_v = inc_v
@@ -59,6 +62,8 @@ class RASRdata(object):
         self.modename = modename
         self.swth = swth
         self.t_in_burst = t_in_burst
+        self.pattern = pattern
+        self.pattern_amb = pattern_amb
 
     @classmethod
     def from_file(cls, filename):
@@ -73,6 +78,8 @@ class RASRdata(object):
             data.conf,
             data.modename,
             data.swth,
+            pattern=data.pattern,
+            pattern_amb=data.pattern_amb
         )
 
     @classmethod
@@ -196,6 +203,11 @@ class RASR(RASRdata):
         use_ne=True,
         az_sampling=None,
         bistatic=True,
+        r_planet=cnst.r_earth,
+        gm_planet=cnst.gm_earth,
+        aei=None,
+        ellipsoid=None,
+        orb_type="sunsync",
         verbosity=1,
     ):
         """ Computes azimuth ambiguities for single-channel systems. The operation
@@ -226,6 +238,11 @@ class RASR(RASRdata):
             :param dsr: slant-range step ised in interpolation of geohist
             :param use_ne: True if you want to use numexpr to speed things up a bit
             :param az_sampling: azimuth sampling frequency used for simulation
+            :r_planet : Defaults to Earth's radius
+            :gm_planet : Defaults to Earth's
+            :aei: None or tuple. If not None, a tuple with the semi-major axis, the eccentricity and the inclination
+            :ellipsoid: float or tuple, optional values to override WGS84 Ellispoid (use a float for a spherical planet)
+            :orb_type : Optional orbital type
             :param verbosity: how much info you want to have
 
         """
@@ -257,9 +274,9 @@ class RASR(RASRdata):
         inc_range = incs[swth]
         inc_v = np.linspace(incs[swth, 0], incs[swth, 1])
         # self.inc_v = inc_v
-        la_v = geo.inc_to_look(np.radians(inc_v), conf.orbit.Horb)
-        inc_ve = np.linspace(incs[swth, 0] - 2, incs[swth, 1] + 1)
-        la_ve = geo.inc_to_look(np.radians(inc_ve), conf.orbit.Horb)
+        la_v = geo.inc_to_look(np.radians(inc_v), conf.orbit.Horb, r_planet=r_planet)
+        inc_ve = np.linspace(incs[swth, 0] - inc_range[0] + 0.1, incs[swth, 1] + 1)
+        la_ve = geo.inc_to_look(np.radians(inc_ve), conf.orbit.Horb, r_planet=r_planet)
         try:
             txcnf = getattr(conf, txname)
             rxcnf = getattr(conf, rxname)
@@ -271,18 +288,38 @@ class RASR(RASRdata):
             dau = conf.formation_primary.dau[0]
         else:
             dau = 0
+        # ghist = GeoHistory(
+        #     conf,
+        #     tilt=txcnf.tilt,
+        #     tilt_b=rxcnf.tilt,
+        #     latitude=0,
+        #     bistatic=bistatic,
+        #     dau=dau,
+        #     inc_range=inc_range + np.array([-10, 20]),
+        #     inc_swth=incs[swth],
+        #     verbosity=verbosity,
+        # )
         ghist = GeoHistory(
             conf,
             tilt=txcnf.tilt,
             tilt_b=rxcnf.tilt,
-            latitude=0,
+            latitude=10,
             bistatic=bistatic,
             dau=dau,
-            inc_range=inc_range + np.array([-10, 20]),
-            inc_swth=incs[swth],
+            inc_range=inc_range + np.array([-10, 10]),
             verbosity=verbosity,
-        )
+            n_la_pts=400,
+            r_planet=r_planet,
+            gm_planet=gm_planet,
+            aei=aei,
+            ellipsoid=ellipsoid,
+            orb_type=orb_type,
+            t_analysis = Tanalysis + calc_analysis_time(conf.orbit.Horb, np.radians(inc_v.max()),
+                                                        conf.sar.f0, PRF,
+                                                        r_planet=r_planet, gm_planet=gm_planet,
+                                                        n_amb=1)
 
+    )
         self.info.msg("Compute Patterns", 1)
         if hasattr(txcnf, "wa_tx"):
             wa_tx = txcnf.wa_tx
@@ -290,14 +327,10 @@ class RASR(RASRdata):
             wa_tx = 1
         if tx_ant is None:
             tx_ant = define_tx_ant(conf, txname, modename, swth, la_v, Tanalysis, self.info)
- 
-
         else:
             print("calc_rasr: using supplied tx pattern")
         if rx_ant is None:
             rx_ant = define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysis, self.info)
-           
-
         else:
             print("calc_rasr: using supplied rx pattern")
 
@@ -393,7 +426,8 @@ class RASR(RASRdata):
             v_b = v
         # Delta Doppler to ambiguities
         if hasattr(rxcnf, "trickedDBF"):
-            if hasattr(rxcnf, "DBF"):
+            if hasattr(rxcnf, "DBF"): 
+                # PLD 15/01/2025 this is probably broken
                 if rxcnf.DBF:
                     dfamb = np.array([-PRF, 0, PRF]).reshape((1, 3))
                     for n_amb in np.arange(Namb):
@@ -409,21 +443,21 @@ class RASR(RASRdata):
                         np.concatenate(
                             (
                                 np.arange(-n_amb_az, 0),
-                                np.arange(1, n_amb_az + 1),
+                                np.arange(0, n_amb_az + 1),
                             )
-                        ).reshape((1, 2 * n_amb_az))
+                        ).reshape((1, 2 * n_amb_az + 1))
                     )
             else:
                 dfamb = PRFaz * (
                     np.concatenate(
-                        (np.arange(-n_amb_az, 0), np.arange(1, n_amb_az + 1))
-                    ).reshape((1, 2 * n_amb_az))
+                        (np.arange(-n_amb_az, 0), np.arange(0, n_amb_az + 1))
+                    ).reshape((1, 2 * n_amb_az + 1))
                 )
         else:
             dfamb = PRFaz * (
                 np.concatenate(
-                    (np.arange(-n_amb_az, 0), np.arange(1, n_amb_az + 1))
-                ).reshape((1, 2 * n_amb_az))
+                    (np.arange(-n_amb_az, 0), np.arange(0, n_amb_az + 1))
+                ).reshape((1, 2 * n_amb_az + 1))
             )
 
         la_amb_out = np.zeros_like(RASupr_out)
@@ -649,6 +683,7 @@ class RASR(RASRdata):
                 s1_pat_amb, xpat = tx_ant.pat_2D(
                     v_amb, u_amb, grid=False, squint_rad=squint
                 )
+                # print(s1_pat_amb.shape)
                 for i_az_amb in range(-n_amb_az, n_amb_az + 1):
                     s1_pat_amb[i_az_amb][bad] = 0
                 s1_pat_ambs.append(s1_pat_amb)
@@ -744,7 +779,7 @@ class RASR(RASRdata):
                         inc_range[1],
                     ]
                     plt.imshow(
-                        trtls.db(np.abs(s1_pat_amb[:, ind, :]) ** 2),
+                        trtls.db(np.abs(s1_pat_ambs[ind][n_amb_az, :, :]) ** 2), # Show the pattern of the zeroeth range ambiguity
                         origin="lower",
                         extent=extent,
                         aspect="auto",
@@ -808,6 +843,8 @@ class RASR(RASRdata):
             conf,
             modename,
             swth,
+            pattern=tw_pat,
+            pattern_amb=tw_pat_ambs,
         )
         # RASRdata.__init__(self, la_v, inc_v, RASupr_out, RASupr_tap_out, conf)
         self.tx_pat = s1_pat
@@ -843,5 +880,7 @@ class RASR(RASRdata):
             self.conf,
             self.modename,
             self.swth,
+            pattern_amb=self.pattern_amb,
+            pattern=self.pattern,
         )
         save_object(data, filename)

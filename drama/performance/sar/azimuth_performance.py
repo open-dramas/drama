@@ -21,6 +21,7 @@ from drama.performance.sar.sar_performance_common import (
     define_tx_ant,
     define_rx_ant,
     plot_pattern,
+    calc_analysis_time
 )
 # import drama.performance.sar.antenna_patterns as trpat
 
@@ -437,6 +438,11 @@ def calc_aasr(
     t_span_pattern=2,
     verbosity=1,
     bistatic=True,
+    r_planet=cnst.r_earth,
+    gm_planet=cnst.gm_earth,
+    aei=None,
+    ellipsoid=None,
+    orb_type="sunsync"
 ):
     """Computes azimuth ambiguities for single-channel systems. The operation
         mode is defined by the steering rates
@@ -484,10 +490,16 @@ def calc_aasr(
         controls how much output is printed during computation (Default value = 1)
     bistatic :
         True for bistatic, False for monostatic (Default value = True)
-    0.0 :
-
-    1] :
-
+    r_planet :
+        Defaults to Earth's radius
+    gm_planet :
+        Defaults to Earth's
+    aei: None or tuple
+        If not None, a tuple with the semi-major axis, the eccentricity and the inclination
+    ellipsoid: float or tuple, optional
+        values to override WGS84 Ellispoid (use a float for a spherical planet)
+    orb_type : float
+        orbital type
     Tanalysis :
          (Default value = 10)
     view_amb_patterns :
@@ -534,9 +546,9 @@ def calc_aasr(
         az_sampling = PRF
     inc_range = incs[swth]
     inc_v = np.linspace(incs[swth, 0], incs[swth, 1])
-    la_v = geo.inc_to_look(np.radians(inc_v), conf.orbit.Horb)
+    la_v = geo.inc_to_look(np.radians(inc_v), conf.orbit.Horb, r_planet=r_planet)
     inc_ve = np.linspace(incs[swth, 0] - inc_range[0] + 0.1, incs[swth, 1] + 1)
-    la_ve = geo.inc_to_look(np.radians(inc_ve), conf.orbit.Horb)
+    la_ve = geo.inc_to_look(np.radians(inc_ve), conf.orbit.Horb, r_planet=r_planet)
     try:
         txcnf = getattr(conf, txname)
         rxcnf = getattr(conf, rxname)
@@ -550,12 +562,21 @@ def calc_aasr(
         conf,
         tilt=txcnf.tilt,
         tilt_b=rxcnf.tilt,
-        latitude=0,
+        latitude=10,
         bistatic=bistatic,
         dau=dau,
         inc_range=inc_range + np.array([-3, 3]),
         verbosity=verbosity,
         n_la_pts=400,
+        r_planet=r_planet,
+        gm_planet=gm_planet,
+        aei=aei,
+        ellipsoid=ellipsoid,
+        orb_type=orb_type,
+        t_analysis = Tanalysis + calc_analysis_time(conf.orbit.Horb, np.radians(inc_v.max()),
+                                                    conf.sar.f0, PRF,
+                                                    r_planet=r_planet, gm_planet=gm_planet,
+                                                    n_amb=Namb)
 
     )
 
@@ -826,7 +847,7 @@ def calc_aasr(
             #            plt.plot(dDop[25,:], trtls.db(AASRt[25]))
 
         # Plots
-        title = "%s, sw%i, $\Delta t_{az}$=%4.2f s" % (
+        title = r"%s, sw%i, $\Delta t_{az}$=%4.2f s" % (
             short_name,
             swth + 1,
             t_in_b,
@@ -982,7 +1003,7 @@ def calc_aasr(
                     plt.plot(
                         inc_v,
                         trtls.db(aasr_tap_out[t_in_b_ind]),
-                        label=("Intr. $\Delta t_{az}$=%4.2f s" % t_in_b),
+                        label=(r"Intr. $\Delta t_{az}$=%4.2f s" % t_in_b),
                     )
                     # plt.plot(inc_v, trtls.db(AASR_tap_out[t_in_b_ind]), '--',
                     #         label=("Tap. coef. %3.2f" % proc_tap[swth]))
@@ -991,7 +1012,7 @@ def calc_aasr(
                     plt.plot(
                         inc_v,
                         trtls.db(aasr_tot),
-                        label=("Intr. $\Delta t_{az}$=%4.2f s" % t_in_b),
+                        label=(r"Intr. $\Delta t_{az}$=%4.2f s" % t_in_b),
                     )
             plt.grid(True)
             plt.legend(loc="best")
@@ -1039,6 +1060,11 @@ def calc_nesz(
     t_span_pattern=2,
     verbosity=1,
     bistatic=True,
+    r_planet=cnst.r_earth,
+    gm_planet=cnst.gm_earth,
+    aei=None,
+    ellipsoid=None,
+    orb_type="sunsync"
 ):
     """Computes azimuth ambiguities for single-channel systems. The operation
         mode is defined by the steering rates
@@ -1082,10 +1108,16 @@ def calc_nesz(
         how much output we want to have (Default value = 1)
     bistatic :
         True (default) for a bistatic system
-    0.0 :
-
-    1] :
-
+    r_planet :
+        Defaults to Earth's radius
+    gm_planet :
+        Defaults to Earth's
+    aei: None or tuple
+        If not None, a tuple with the semi-major axis, the eccentricity and the inclination
+    ellipsoid: float or tuple, optional
+        values to override WGS84 Ellispoid (use a float for a spherical planet)
+    orb_type : string
+        orbital type
     Tanalysis :
          (Default value = 2.5)
     plot_nesz :
@@ -1128,25 +1160,51 @@ def calc_nesz(
     time_bandwidth = tau_p[swth] * bw_p[swth]
     info.msg("Time bandwidth: %3.2f" % time_bandwidth)
     inc_v = np.linspace(incs[swth, 0], incs[swth, 1])
-    la_v = geo.inc_to_look(np.radians(inc_v), conf.orbit.Horb)
-    inc_ve = np.linspace(incs[swth, 0] - 2, incs[swth, 1] + 1)
-    la_ve = geo.inc_to_look(np.radians(inc_ve), conf.orbit.Horb)
+    la_v = geo.inc_to_look(np.radians(inc_v), conf.orbit.Horb, r_planet=r_planet)
+    inc_ve = np.linspace(incs[swth, 0] - inc_range[0] + 0.1, incs[swth, 1] + 1)
+    la_ve = geo.inc_to_look(np.radians(inc_ve), conf.orbit.Horb, r_planet=r_planet)
     try:
         txcnf = getattr(conf, txname)
         rxcnf = getattr(conf, rxname)
     except:
         raise ValueError("Either transmitter or receicer section not defined")
+    # ghist = GeoHistory(
+    #     conf,
+    #     tilt=txcnf.tilt,
+    #     tilt_b=rxcnf.tilt,
+    #     latitude=0,
+    #     bistatic=bistatic,
+    #     dau=conf.formation_primary.dau[0],
+    #     inc_range=inc_range + np.array([-1, 1]),
+    #     verbosity=verbosity,
+    # )
+    if bistatic:
+        dau = conf.formation_primary.dau[0]
+    else:
+        dau = 0
+
+        
     ghist = GeoHistory(
         conf,
         tilt=txcnf.tilt,
         tilt_b=rxcnf.tilt,
-        latitude=0,
+        latitude=10,
         bistatic=bistatic,
-        dau=conf.formation_primary.dau[0],
-        inc_range=inc_range + np.array([-1, 1]),
+        dau=dau,
+        inc_range=inc_range + np.array([-3, 3]),
         verbosity=verbosity,
-    )
+        n_la_pts=400,
+        r_planet=r_planet,
+        gm_planet=gm_planet,
+        aei=aei,
+        ellipsoid=ellipsoid,
+        orb_type=orb_type,
+        t_analysis = Tanalysis + calc_analysis_time(conf.orbit.Horb, np.radians(inc_v.max()),
+                                                    conf.sar.f0, PRF,
+                                                    r_planet=r_planet, gm_planet=gm_planet,
+                                                    n_amb=1)
 
+    )
     info.msg("Compute Patterns", 1)
     if tx_ant is None:
         tx_ant = define_tx_ant(conf, txname, modename, swth, la_v, Tanalysis, info)
@@ -1225,7 +1283,7 @@ def calc_nesz(
         v_b = v
 
     # Delta Doppler to ambiguities
-    v_ground = ghist.v_orb * cnst.r_earth / (cnst.r_earth + conf.orbit.Horb)
+    v_ground = ghist.v_orb * r_planet / (r_planet + conf.orbit.Horb)
 
     for t_in_b_ind in range(n_az_pts):
         t_in_b = t_in_bs[t_in_b_ind]
@@ -1332,7 +1390,7 @@ def calc_nesz(
             nesz_tap_out[t_in_b_ind, :] = nesz_tap
 
         # Plots
-        title = "%s, sw%i, $\Delta t_{az}$=%4.2f s" % (
+        title = r"%s, sw%i, $\Delta t_{az}$=%4.2f s" % (
             short_name,
             swth + 1,
             t_in_b,
@@ -1375,14 +1433,14 @@ def calc_nesz(
                 plt.plot(
                     inc_v,
                     nesz_tap_out[t_in_b_ind],
-                    label=("Intr. $\Delta t_{az}$=%4.2f s" % t_in_b),
+                    label=(r"Intr. $\Delta t_{az}$=%4.2f s" % t_in_b),
                 )
 
             else:
                 plt.plot(
                     inc_v,
                     nesz,
-                    label=("Intr. $\Delta t_{az}$=%4.2f s" % t_in_b),
+                    label=(r"Intr. $\Delta t_{az}$=%4.2f s" % t_in_b),
                 )
         plt.grid(True)
         plt.legend(loc="best")

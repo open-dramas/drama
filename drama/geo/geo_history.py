@@ -62,6 +62,15 @@ class GeoHistory(object):
     altitude : float
         the history will be computed for points at this
         altitude (latitude and latitude above)
+    aei: : tuple
+        if not None, which is the default
+        tuple with semi-major axis, eccentricity, and inclination, 
+    r_planet : float
+        the radius of the plaent, defaults to Earth's...
+    gm_planet: float, optional
+        Defaults to Earth's
+    ellipsoid: float or tuple, optional
+        values to override WGS84 Ellispoid (use a float for a spherical planet)
     """
 
     def __init__(
@@ -88,6 +97,10 @@ class GeoHistory(object):
         t_analysis=40,
         longitude=None,
         altitude=0,
+        aei=None,
+        r_planet=cnst.r_earth,
+        gm_planet=cnst.gm_earth,
+        ellipsoid = None
     ):
         """ Inititalize GeoHistory
         """
@@ -98,7 +111,8 @@ class GeoHistory(object):
         self.conf.orbit.timestep = 1.0
         if ext_source:
             print("External source option not implemented")
-        self.orbit = SingleOrbit(orb_type=orb_type, conftuple=self.conf)
+        self.orbit = SingleOrbit(orb_type=orb_type, conftuple=self.conf, 
+                                 aei=aei, r_planet=r_planet, gm_planet=gm_planet)
 
         # FIXME hard coded
         npts = int(2 * np.ceil((t_analysis * self.conf.orbit.timestep) / 2))
@@ -118,8 +132,9 @@ class GeoHistory(object):
             ref_ind = valind[0][
                 np.argmin(np.abs(np.degrees(orb_lat[valind]) - latitude))
             ]
-
+            #print(orb_lat[::10])
             self.r_ecef = self.orbit.r_ecef[ref_ind - hnpts : ref_ind + hnpts]
+            #print(self.orbit.v_ecef[::10,2])
             self.v_ecef = self.orbit.v_ecef[ref_ind - hnpts : ref_ind + hnpts]
             self.v_orb = np.linalg.norm(self.orbit.v_ecef[ref_ind])
 
@@ -163,11 +178,12 @@ class GeoHistory(object):
         self.timestep = conf.orbit.timestep
         self.inc_near = np.deg2rad(inc_range[0])
         self.inc_far = np.deg2rad(inc_range[1])
-        self.la_near = geom.inc_to_look(self.inc_near, self.orbit.Horb)
-        self.la_far = geom.inc_to_look(self.inc_far, self.orbit.Horb)
+        qgeo = geom.QuickRadarGeometry(self.orbit.Horb, r_planet=r_planet)
+        self.la_near = qgeo.inc_to_look(self.inc_near)  
+        self.la_far = qgeo.inc_to_look(self.inc_far) 
         # get ground range from incident angles
-        self.grg_near = geom.inc_to_gr(self.inc_near, self.orbit.Horb)
-        self.grg_far = geom.inc_to_gr(self.inc_far, self.orbit.Horb)
+        self.grg_near = qgeo.inc_to_gr(self.inc_near) 
+        self.grg_far = qgeo.inc_to_gr(self.inc_far) 
         self.tilt = np.radians(tilt)
         # look angle vector [deg]
         # start at zero to include transmitter nadir
@@ -177,8 +193,8 @@ class GeoHistory(object):
         else:
             la_vector_swth = np.array(
                 [
-                    geom.inc_to_look(np.radians(inc_swth[0]), self.orbit.Horb),
-                    geom.inc_to_look(np.radians(inc_swth[1]), self.orbit.Horb),
+                    qgeo.inc_to_look(np.radians(inc_swth[0])),
+                    qgeo.inc_to_look(np.radians(inc_swth[1])) 
                 ]
             )
 
@@ -186,6 +202,8 @@ class GeoHistory(object):
         #        print(ref_ind)
         #        print(orb_lat[ref_ind])
         right_looking = True if look == "right" else False
+        # print(self.v_ecef[:,2])
+        # print(self.orbit.v_ecef.shape)
         LoS = geom.create_LoS(
             self.r_ecef,
             self.v_ecef,
@@ -193,7 +211,7 @@ class GeoHistory(object):
             right_looking=right_looking,
             squint_a=squint_a,
         )
-        self.icps = geom.pt_get_intersection_ellipsoid(self.r_ecef, LoS)
+        self.icps = geom.pt_get_intersection_ellipsoid(self.r_ecef, LoS, ellipsoid=ellipsoid)
         LoS_swth = geom.create_LoS(
             self.r_ecef,
             self.v_ecef,
@@ -201,7 +219,7 @@ class GeoHistory(object):
             right_looking=right_looking,
             squint_a=squint_a,
         )
-        self.icps_swth = geom.pt_get_intersection_ellipsoid(self.r_ecef, LoS_swth)
+        self.icps_swth = geom.pt_get_intersection_ellipsoid(self.r_ecef, LoS_swth, ellipsoid=ellipsoid)
         self.icp = self.icps[hnpts]
         # Now do monostatic geom
         # Range vector
@@ -291,8 +309,10 @@ class GeoHistory(object):
         for i_la in range(la_vector.size):
             #  self.info.msg(self.info.msg("Min/Max Radial velocity: (%f, %f)" %
             #  (self.v_Dop[:, i_la].min(), self.v_Dop[:, i_la].max()), 1))
+            # print(self.v_Dop[:, i_la].min())
+            # print(self.v_Dop[:, i_la].max())
             self._v_Dop2t.append(
-                interpol.interp1d(self.v_Dop[:, i_la], t, kind="cubic")
+                interpol.interp1d(self.v_Dop[:, i_la], t, kind="cubic", fill_value="extrapolate")
             )
         endt = time.time()
         if not silent:
@@ -435,6 +455,8 @@ class GeoHistory(object):
                 i_look = np.where(look_ind_indices == ind)[0]
                 if vD.ndim == 1:
                     vD_ = vD
+                    #print(vD.min())
+                    #print(vD.max())
                     tt = (self._v_Dop2t[look_ind](vD_)).reshape((1, vD_.size))
                 else:
                     vD_ = vD[i_look]
