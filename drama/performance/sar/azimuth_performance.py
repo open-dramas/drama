@@ -360,6 +360,7 @@ class NESZdata(object):
             proc_tap,
             tau_p,
             bw_p,
+            squint0,
         ) = mode_from_conf(self.conf, self.modename)
         return PRFs[self.swth]
 
@@ -534,6 +535,7 @@ def calc_aasr(
         proc_tap,
         tau_p,
         bw_p,
+        squint0,
     ) = mode_from_conf(conf, modename)
     scansar =  is_scansar(conf, modename)
     Npts = 256
@@ -614,7 +616,7 @@ def calc_aasr(
     tuv = ghist.Doppler2tuv(la_v, fd, conf.sar.f0)
     (t, u, v, u_b, v_b) = tuv
     steering_rate = steering_rates[swth]
-    squint = steering_rate * t
+    squint = steering_rate * t + squint0[swth]
     tx_pat, xpat = tx_ant.pat_2D(v, u, grid=False, squint_rad=squint)
     rx_pat, xpat = rx_ant.pat_2D(v_b, u_b, grid=False)
     # plt.figure()
@@ -706,9 +708,9 @@ def calc_aasr(
     for t_in_b_ind in range(n_az_pts):
         t_in_b = t_in_bs[t_in_b_ind]
         #  Antenna squint will be
-        squint = steering_rate * (tv - t_in_b)
+        squint = steering_rate * (tv - t_in_b) + squint0[swth]
         if rxcnf.az_steer:
-            sesame_squint = steering_rate_r * (tv - t_in_b)
+            sesame_squint = steering_rate_r * (tv - t_in_b) + squint0[swth]
         else:
             sesame_squint = None
         if hasattr(rxcnf, "DBF"):
@@ -725,7 +727,7 @@ def calc_aasr(
         # Thus target is at beam center when
         # squint = u -> t_bc
 
-        t_bc = -steering_rate * t_in_b / (dudt - steering_rate)
+        t_bc = -(steering_rate * t_in_b - squint0[swth]) / (dudt - steering_rate)
         # t_bc = t_in_b * dudt / (dudt - steering_rate)
         u_bc = steering_rate * t_bc
 
@@ -1147,6 +1149,7 @@ def calc_nesz(
         proc_tap,
         tau_p,
         bw_p,
+        squint0,
     ) = mode_from_conf(conf, modename)
     scansar =  is_scansar(conf, modename)
     Npts = 256
@@ -1225,7 +1228,7 @@ def calc_nesz(
     tuv = ghist.Doppler2tuv(la_v, fd, conf.sar.f0)
     (t, u, v, u_b, v_b) = tuv
     steering_rate = steering_rates[swth]
-    squint = steering_rate * t
+    squint = steering_rate * t + squint0[swth]
     s1_pat, xpat = tx_ant.pat_2D(v, u, grid=False, squint_rad=squint)
     sesame_pat, xpat = rx_ant.pat_2D(v_b, u_b, grid=False)
     # plt.figure()
@@ -1288,9 +1291,9 @@ def calc_nesz(
     for t_in_b_ind in range(n_az_pts):
         t_in_b = t_in_bs[t_in_b_ind]
         #  Antenna squint will be
-        squint = steering_rate * (tv - t_in_b)
+        squint = steering_rate * (tv - t_in_b) + squint0[swth]
         if rxcnf.az_steer:
-            sesame_squint = steering_rate_r * (tv - t_in_b)
+            sesame_squint = steering_rate_r * (tv - t_in_b) + squint0[swth]
         else:
             sesame_squint = None
         if hasattr(rxcnf, "DBF"):
@@ -1307,7 +1310,7 @@ def calc_nesz(
         # Thus target is at beam center when
         # squint = u -> t_bc
 
-        t_bc = -steering_rate * t_in_b / (dudt - steering_rate)
+        t_bc = -(steering_rate * t_in_b - squint0[swth])/ (dudt - steering_rate)
         # t_bc = t_in_b * dudt / (dudt - steering_rate)
         u_bc = steering_rate * t_bc
 

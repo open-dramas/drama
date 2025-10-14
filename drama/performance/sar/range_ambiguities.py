@@ -261,6 +261,7 @@ class RASR(RASRdata):
             proc_tap,
             tau_p,
             bw_p,
+            squint0,
         ) = mode_from_conf(conf, modename)
         scansar = is_scansar(conf, modename)
         Npts = 256
@@ -306,7 +307,7 @@ class RASR(RASRdata):
             latitude=10,
             bistatic=bistatic,
             dau=dau,
-            inc_range=inc_range + np.array([-10, 10]),
+            inc_range=inc_range + np.array([-20, 20]),
             verbosity=verbosity,
             n_la_pts=400,
             r_planet=r_planet,
@@ -364,7 +365,7 @@ class RASR(RASRdata):
         tuv = ghist.Doppler2tuv(la_v, fd, conf.sar.f0)
         (t, u, v, u_b, v_b) = tuv
         steering_rate = steering_rates[swth]
-        squint = steering_rate * t
+        squint = steering_rate * t + squint0[swth]
         s1_pat, xpat = tx_ant.pat_2D(v, u, grid=False, squint_rad=squint)
         sesame_pat, xpat = rx_ant.pat_2D(v_b, u_b, grid=False)
         # plt.figure()
@@ -465,9 +466,9 @@ class RASR(RASRdata):
         for t_in_b_ind in range(n_az_pts):
             t_in_b = t_in_bs[t_in_b_ind]
             #  Antenna squint will be
-            squint = steering_rate * (tv - t_in_b)
+            squint = steering_rate * (tv - t_in_b) + squint0[swth]
             if rxcnf.az_steer:
-                sesame_squint = steering_rate * (tv - t_in_b)
+                sesame_squint = steering_rate * (tv - t_in_b) + squint0[swth]
             else:
                 sesame_squint = None
             if hasattr(rxcnf, "DBF"):
@@ -485,7 +486,7 @@ class RASR(RASRdata):
             # Thus target is at beam center when
             # squint = u -> t_bc
 
-            t_bc = -steering_rate * t_in_b / (dudt - steering_rate)
+            t_bc = -(steering_rate * t_in_b - squint0[swth]) / (dudt - steering_rate)
             # t_bc = t_in_b * dudt / (dudt - steering_rate)
             u_bc = steering_rate * t_bc
             s1_pat, xpat = tx_ant.pat_2D(v, u, grid=False, squint_rad=squint)

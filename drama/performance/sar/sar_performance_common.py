@@ -49,6 +49,13 @@ def mode_from_conf(conf, modename="stripmap"):
         pulse_bw = mcnf.pulse_bw
         if hasattr(mcnf, "proc_tapering"):
             proc_tap[:] = mcnf.proc_tapering
+        if hasattr(mcnf, "squint"):
+            squint0 = np.zeros_like(pulse_bw)
+            squint0[:] = np.radians(mcnf.squint)
+            #print("Squint:")
+            print(squint0)
+        else:
+            squint0 = np.zeros_like(pulse_bw)
         return (
             incs,
             PRFs,
@@ -59,6 +66,7 @@ def mode_from_conf(conf, modename="stripmap"):
             proc_tap,
             pulse_length,
             pulse_bw,
+            squint0,
         )
     except:
         mesg = "Mode %s is not defined" % modename
@@ -122,7 +130,8 @@ def define_tx_ant(conf, txname, modename, swth, la_v, Tanalysis, info):
         short_name,
         proc_tap,
         tau_p,
-        bw_p,
+        bw_p, 
+        squint0,
     ) = mode_from_conf(conf, modename)
     if hasattr(txcnf, "wa_tx"):
         wa_tx = txcnf.wa_tx
@@ -233,6 +242,7 @@ def define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysi
         proc_tap,
         tau_p,
         bw_p,
+        squint0,
     ) = mode_from_conf(conf, modename)
     if hasattr(rxcnf, "wa_rx"):
         if type(rxcnf.wa_rx) is np.ndarray:
