@@ -526,7 +526,7 @@ class SingleSwath(keplerian.SingleOrbit):
         slant1 = self.R * self.gp_mask
 
         # set edges of incidence array to zero (prevent interpolation issues)
-        inc_angle1 = _reset_array_edges(inc_angle1, 0)
+        # inc_angle1 = _reset_array_edges(inc_angle1, 0)
         slant1 = _reset_array_edges(slant1, 0)
         indx1 = np.where((lat1 > -self.max_lat) & (lat1 < self.max_lat))
         # caveat: this spoils the zero edges if self.max_lat is < 90° !
@@ -567,7 +567,7 @@ class SingleSwath(keplerian.SingleOrbit):
                 x,
                 (lon_i_asc, lat_i_asc),
                 method="linear",
-                fill_value=999,
+                # fill_value=-999,
             )
             for x in (
                 inc_angle,
