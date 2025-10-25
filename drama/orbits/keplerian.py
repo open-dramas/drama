@@ -398,6 +398,8 @@ class SingleOrbit(object):
         Defaults to Earth's
     gm_planet: float, optional
         Defaults to Earth's
+    n_current_orbit: int, optional
+        Defaults to zero.
     """
 
     def __init__(
@@ -410,7 +412,8 @@ class SingleOrbit(object):
         comp_dasc_node=0.0,
         companion_delay=0.0,
         r_planet=const.r_earth,
-        gm_planet=const.gm_earth
+        gm_planet=const.gm_earth,
+        n_current_orbit = 0
     ):
         """
         Initialise a SingleOrbit.
@@ -425,7 +428,7 @@ class SingleOrbit(object):
         nrevs = self.conf.orbit.orbits_nbr
         # for backward compatibility
         self.norb = nrevs
-        self.n_current_orbit = 0
+        self.n_current_orbit = int(n_current_orbit)
         self.repeat_cycle = ndays
         self.r_planet = r_planet
         self.gm_planet = gm_planet
@@ -477,6 +480,12 @@ class SingleOrbit(object):
         self.asc_node = self.conf.orbit.asc_node
         self.epoch = self.conf.orbit.epoch
         self.mean_anomaly_0 = np.deg2rad(self.conf.orbit.mean_anomaly)  # in degrees
+
+        # If we are not doing the first orbit:
+        delta_ascending_node = self.angular_precession_per_orbit()
+        # results = copy.deepcopy(self.results)
+        self.asc_node += self.n_current_orbit * np.rad2deg(delta_ascending_node)
+        self.starttime += self.n_current_orbit * self.t_orb
         self.__calc_orbit()
 
     @property

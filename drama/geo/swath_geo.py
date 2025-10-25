@@ -205,6 +205,8 @@ class SingleSwath(keplerian.SingleOrbit):
         antenna squint, defaults to zero [deg]
     companion_delay :
         along-track separation in seconds. If zero then a monostatic geometry is assumed, defaults to 0.
+    n_current_orbit: int, optional
+        Defaults to zero.
 
     Returns
     -------
@@ -219,6 +221,7 @@ class SingleSwath(keplerian.SingleOrbit):
         inc_angle=None,
         squint=0,
         companion_delay=0,
+        n_current_orbit=0
     ):
         """Initialise SingleSwath"""
         # Call SingleOrbit initialization
@@ -226,6 +229,7 @@ class SingleSwath(keplerian.SingleOrbit):
             orb_type=orb_type,
             conffile=par_file,
             companion_delay=companion_delay,
+            n_current_orbit=n_current_orbit
         )
         cfgdata = cfg.ConfigFile(drtls.get_par_file(par_file))
         # create look angle vector
@@ -260,7 +264,7 @@ class SingleSwath(keplerian.SingleOrbit):
         else:
             # Primary orbit
             self.is_bistatic = True
-            master_orb_data = drorb.SingleOrbit(conffile=par_file)
+            master_orb_data = drorb.SingleOrbit(conffile=par_file, n_current_orbit=n_current_orbit)
             self.asc_idx = master_orb_data.asc_idx
             self.desc_idx = master_orb_data.desc_idx
             swath_master, swath_data = line_of_sight(
