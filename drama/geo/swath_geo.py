@@ -9,7 +9,7 @@ import drama.orbits as drorb
 import drama.orbits.keplerian as keplerian
 import drama.utils as drtls
 from drama import constants as const
-from drama.geo import geometry as geom
+from drama.geo import geometry as geom, QuickRadarGeometry
 from drama.io import cfg as cfg
 from drama.orbits import sunsync_orbit as sso
 
@@ -207,6 +207,8 @@ class SingleSwath(keplerian.SingleOrbit):
         along-track separation in seconds. If zero then a monostatic geometry is assumed, defaults to 0.
     n_current_orbit: int, optional
         Defaults to zero.
+    grg_smp: float, optional
+        If set, it determines the sampling in ground range assuming the reference ellipsoid
 
     Returns
     -------
@@ -221,7 +223,8 @@ class SingleSwath(keplerian.SingleOrbit):
         inc_angle=None,
         squint=0,
         companion_delay=0,
-        n_current_orbit=0
+        n_current_orbit=0,
+        grg_smp = None
     ):
         """Initialise SingleSwath"""
         # Call SingleOrbit initialization
@@ -244,21 +247,31 @@ class SingleSwath(keplerian.SingleOrbit):
             la_near = np.rad2deg(geom.inc_to_look(np.deg2rad(inc_angle[0]), self.Horb))
             la_far = np.rad2deg(geom.inc_to_look(np.deg2rad(inc_angle[1]), self.Horb))
         gr_res = cfgdata.sar.gr_res
+        if grg_smp is None:
+            self.grg_smp = gr_res
+        else:
+            self.grg_smp = grg_smp
         # get incident angles from look angles
-        inc_near = geom.look_to_inc(np.deg2rad(np.abs(la_near)), self.Horb)
-        inc_far = geom.look_to_inc(np.deg2rad(np.abs(la_far)), self.Horb)
+        qgeom = QuickRadarGeometry(self.Horb)
+        inc_near = qgeom.look_to_inc(np.deg2rad(np.abs(la_near)))
+        inc_far = qgeom.look_to_inc(np.deg2rad(np.abs(la_far)))
         # get ground range from incident angles
-        grg_near = geom.inc_to_gr(inc_near, self.Horb)
-        grg_far = geom.inc_to_gr(inc_far, self.Horb)
+        grg_near = qgeom.inc_to_gr(inc_near)
+        grg_far = qgeom.inc_to_gr(inc_far)
         #    print(groundR_far-groundR_near)
         # number of cells along swath width
-        n_cells = int(np.absolute(grg_far - grg_near) / gr_res)
+        n_cells = int(np.absolute(grg_far - grg_near) / self.grg_smp)
+        # Ground range vector
+        grg_vector = grg_near + self.grg_smp * np.arange(n_cells)
+        self.grg_vector = grg_vector
         # look angle vector [deg]
-        la_vector = np.linspace(la_near, la_far, n_cells)
+        # la_vector = np.linspace(la_near, la_far, n_cells)
+        la_vector = qgeom.gr_to_look(grg_vector)
+        self.la_vector = la_vector
         # Get lat, lon, incident & Northing information
         if companion_delay == 0:
             swath_data = line_of_sight(
-                (la_vector, self.r_ecef, self.v_ecef), squint=squint, look=look
+                (np.degrees(la_vector), self.r_ecef, self.v_ecef), squint=squint, look=look
             )
             self.is_bistatic = False
         else:
@@ -268,8 +281,8 @@ class SingleSwath(keplerian.SingleOrbit):
             self.asc_idx = master_orb_data.asc_idx
             self.desc_idx = master_orb_data.desc_idx
             swath_master, swath_data = line_of_sight(
-                (la_vector, master_orb_data.r_ecef, master_orb_data.v_ecef),
-                (la_vector, self.r_ecef, self.v_ecef),
+                (np.degrees(la_vector), master_orb_data.r_ecef, master_orb_data.v_ecef),
+                (np.degrees(la_vector), self.r_ecef, self.v_ecef),
                 look=look,
             )
         self._lats = swath_data.lat
