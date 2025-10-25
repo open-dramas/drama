@@ -482,6 +482,9 @@ class SingleOrbit(object):
         self.mean_anomaly_0 = np.deg2rad(self.conf.orbit.mean_anomaly)  # in degrees
 
         # If we are not doing the first orbit:
+        n0 = np.sqrt(self.gm_planet / (self.a ** 3))  # mean motion
+        orbit_period = 2 * np.pi / n0  # orbital period [s]
+        self.t_orb = orbit_period
         delta_ascending_node = self.angular_precession_per_orbit()
         # results = copy.deepcopy(self.results)
         self.asc_node += self.n_current_orbit * np.rad2deg(delta_ascending_node)
