@@ -9,9 +9,10 @@ import drama.orbits as drorb
 import drama.orbits.keplerian as keplerian
 import drama.utils as drtls
 from drama import constants as const
-from drama.geo import geometry as geom, QuickRadarGeometry
+
 from drama.io import cfg as cfg
 from drama.orbits import sunsync_orbit as sso
+from drama.geo import geometry as geom
 
 
 __author__ = "Paco Lopez Dekker"
@@ -252,7 +253,7 @@ class SingleSwath(keplerian.SingleOrbit):
         else:
             self.grg_smp = grg_smp
         # get incident angles from look angles
-        qgeom = QuickRadarGeometry(self.Horb)
+        qgeom = geom.QuickRadarGeometry(self.Horb)
         inc_near = qgeom.look_to_inc(np.deg2rad(np.abs(la_near)))
         inc_far = qgeom.look_to_inc(np.deg2rad(np.abs(la_far)))
         # get ground range from incident angles
