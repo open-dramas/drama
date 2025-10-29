@@ -292,6 +292,7 @@ class SingleSwath(keplerian.SingleOrbit):
         self._lons = swath_data.lon
         self._incident = swath_data.incident
         self._northing = swath_data.Northing
+        self._master_northing = swath_master.Northing if self.is_bistatic else swath_data.Northing
         self._gp_mask = swath_data.GP_mask
         self._LoS_satcoord = swath_data.LoS_satcoord
         self._R = swath_data.R
@@ -335,6 +336,16 @@ class SingleSwath(keplerian.SingleOrbit):
             return self._incident[self.asc_idx[0] : (self.asc_idx[1] + 1), :]
         else:
             return self._incident[self.desc_idx[0] : (self.desc_idx[1] + 1), :]
+        
+    @property
+    def master_incident(self):
+        """ """
+        if self._track_direction == "complete":
+            return self._incident
+        elif self._track_direction == "ascending":
+            return self.master_inc[self.asc_idx[0] : (self.asc_idx[1] + 1), :]
+        else:
+            return self.master_inc[self.desc_idx[0] : (self.desc_idx[1] + 1), :]
 
     @property
     def northing(self):
@@ -345,6 +356,16 @@ class SingleSwath(keplerian.SingleOrbit):
             return self._northing[self.asc_idx[0] : (self.asc_idx[1] + 1), :]
         else:
             return self._northing[self.desc_idx[0] : (self.desc_idx[1] + 1), :]
+        
+    @property
+    def master_northing(self):
+        """ """
+        if self._track_direction == "complete":
+            return self._northing
+        elif self._track_direction == "ascending":
+            return self._master_northing[self.asc_idx[0] : (self.asc_idx[1] + 1), :]
+        else:
+            return self._master_northing[self.desc_idx[0] : (self.desc_idx[1] + 1), :]
 
     @property
     def gp_mask(self):
