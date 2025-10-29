@@ -230,7 +230,7 @@ def quadresample(data, samples_, axis=0, extrapolate=False, circular=False):
         if not extrapolate:
             if (smp.min() < 0) or (smp.max() > (data.shape[axis] - 1)):
                 print("Output samples out of bound")
-                raise NameError("linresample failed")
+                raise NameError("quadresample failed")
         else:
             smp = np.where(smp > 0, smp, 0)
             smp = np.where(
