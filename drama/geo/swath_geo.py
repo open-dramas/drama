@@ -225,7 +225,8 @@ class SingleSwath(keplerian.SingleOrbit):
         squint=0,
         companion_delay=0,
         n_current_orbit=0,
-        grg_smp = None
+        grg_smp = None,
+        t_smp = None
     ):
         """Initialise SingleSwath"""
         # Call SingleOrbit initialization
@@ -233,7 +234,8 @@ class SingleSwath(keplerian.SingleOrbit):
             orb_type=orb_type,
             conffile=par_file,
             companion_delay=companion_delay,
-            n_current_orbit=n_current_orbit
+            n_current_orbit=n_current_orbit,
+            t_smp=t_smp
         )
         cfgdata = cfg.ConfigFile(drtls.get_par_file(par_file))
         # create look angle vector
