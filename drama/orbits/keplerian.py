@@ -400,6 +400,8 @@ class SingleOrbit(object):
         Defaults to Earth's
     n_current_orbit: int, optional
         Defaults to zero.
+    t_smp: float, optional
+        Defaults to orbit.timestep as dedined in config file
     """
 
     def __init__(
@@ -413,7 +415,8 @@ class SingleOrbit(object):
         companion_delay=0.0,
         r_planet=const.r_earth,
         gm_planet=const.gm_earth,
-        n_current_orbit = 0
+        n_current_orbit = 0,
+        t_smp=None
     ):
         """
         Initialise a SingleOrbit.
@@ -472,8 +475,10 @@ class SingleOrbit(object):
         self.perigee_drift = perigee_drift
         self.comp_dasc_node = comp_dasc_node
         self.companion_delay = companion_delay
-
-        self.timestep = self.conf.orbit.timestep  # [s]
+        if t_smp is None:
+            self.timestep = self.conf.orbit.timestep  # [s]
+        else:
+            self.timestep = t_smp
         self.starttime = 0
 
         # Compute orbit. This is encapsulated in a private function to allow extending to external orbits
@@ -487,7 +492,7 @@ class SingleOrbit(object):
         self.t_orb = orbit_period
         delta_ascending_node = self.angular_precession_per_orbit()
         # results = copy.deepcopy(self.results)
-        self.asc_node += self.n_current_orbit * np.rad2deg(delta_ascending_node)
+        # self.asc_node += self.n_current_orbit * np.rad2deg(delta_ascending_node)
         self.starttime += self.n_current_orbit * self.t_orb
         self.__calc_orbit()
 
