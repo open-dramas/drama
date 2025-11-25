@@ -142,6 +142,14 @@ class ConfigFile:
                                     )
                                 vars(current_section)[s.group(1)] = btmp
 
+                            # 2D arrays
+                            elif (s.group(2)[1]) == "[":
+                                idx = s.group(2).find(']')
+                                arr1 = np.array(s.group(2)[2:idx].split(",")).astype(float)
+                                idx2 = s.group(2)[idx:-1].find('[')
+                                arr2 = np.array(s.group(2)[idx+idx2+1:-2].split(",")).astype(float)
+                                vars(current_section)[s.group(1)] = np.vstack((arr1,arr2))
+
                             # Float array
                             # FIXME: this line fails if there is an a
                             # variable with an empty array (e.g., [])
@@ -153,9 +161,11 @@ class ConfigFile:
                         # Floats & strings
                         else:
                             try:
-                                vars(current_section)[s.group(1)] = float(
-                                    s.group(2)
-                                )
+                                if s.group(2) == 'None':
+                                    vars(current_section)[s.group(1)] = None
+                                else:
+                                    vars(current_section)[s.group(1)] = float(s.group(2))
+
                             except ValueError:
                                 vars(current_section)[s.group(1)] = s.group(2)
 
