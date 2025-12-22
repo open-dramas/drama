@@ -527,7 +527,7 @@ class GeoHistory(object):
                 self._v_Dop2t[look_ind_0](vD) * l0w
                 + self._v_Dop2t[look_ind_1](vD) * l1w
             )
-            sr = self.sr_spl(look, t)
+            sr = self.sr_spl.ev(look, t)
         elif len(look.shape) == 1:
             sr = np.zeros((look.size, vD.shape[-1]))
             t = np.zeros_like(sr)
