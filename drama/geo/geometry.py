@@ -180,7 +180,7 @@ class QuickRadarGeometry(object):
 
         """
         val_mask = np.logical_and(sr < self.sr_max, sr > self.h_orb)
-        return np.where(val_mask, self.__sr2inc(sr), np.NaN)
+        return np.where(val_mask, self.__sr2inc(sr), np.nan)
 
     def sr_to_look(self, sr):
         """
@@ -195,7 +195,7 @@ class QuickRadarGeometry(object):
 
         """
         val_mask = np.logical_and(sr < self.sr_max, sr > self.h_orb)
-        return np.where(val_mask, self.__sr2look(sr), np.NaN)
+        return np.where(val_mask, self.__sr2look(sr), np.nan)
 
     def sr_to_gr(self, sr):
         """
@@ -210,7 +210,7 @@ class QuickRadarGeometry(object):
 
         """
         val_mask = np.logical_and(sr < self.sr_max, sr > self.h_orb)
-        return np.where(val_mask, self.__sr2gr(sr), np.NaN)
+        return np.where(val_mask, self.__sr2gr(sr), np.nan)
 
     def sr_to_b(self, sr):
         """
@@ -225,7 +225,7 @@ class QuickRadarGeometry(object):
 
         """
         val_mask = np.logical_and(sr < self.sr_max, sr > self.h_orb)
-        return np.where(val_mask, self.__sr2b(sr), np.NaN)
+        return np.where(val_mask, self.__sr2b(sr), np.nan)
 
     def gr_to_inc(self, gr):
         """
@@ -240,7 +240,7 @@ class QuickRadarGeometry(object):
 
         """
         val_mask = gr < self.gr_max
-        return np.where(val_mask, self.__gr2inc(gr), np.NaN)
+        return np.where(val_mask, self.__gr2inc(gr), np.nan)
 
     def gr_to_look(self, gr):
         """
@@ -255,7 +255,7 @@ class QuickRadarGeometry(object):
 
         """
         val_mask = gr < self.gr_max
-        return np.where(val_mask, self.__gr2look(gr), np.NaN)
+        return np.where(val_mask, self.__gr2look(gr), np.nan)
 
     def gr_to_sr(self, gr):
         """
@@ -270,7 +270,7 @@ class QuickRadarGeometry(object):
 
         """
         val_mask = gr < self.gr_max
-        return np.where(val_mask, self.__gr2sr(gr), np.NaN)
+        return np.where(val_mask, self.__gr2sr(gr), np.nan)
 
     def gr_to_b(self, gr):
         """
@@ -285,7 +285,7 @@ class QuickRadarGeometry(object):
 
         """
         val_mask = gr < self.gr_max
-        return np.where(val_mask, self.__gr2b(gr), np.NaN)
+        return np.where(val_mask, self.__gr2b(gr), np.nan)
 
     def __sr2geo(self, npts=500, interp_method="linear"):
         theta_l = np.linspace(0, self.max_look_angle, npts)
@@ -303,29 +303,29 @@ class QuickRadarGeometry(object):
             + (self.r_planet * np.sin(delta_theta)) ** 2
         )
         sr2look = interpolate.interp1d(
-            sr, theta_l, interp_method, bounds_error=False, fill_value=np.NaN
+            sr, theta_l, interp_method, bounds_error=False, fill_value=np.nan
         )
         sr2inc = interpolate.interp1d(
-            sr, theta_i, interp_method, bounds_error=False, fill_value=np.NaN
+            sr, theta_i, interp_method, bounds_error=False, fill_value=np.nan
         )
         sr2gr = interpolate.interp1d(
-            sr, gr, interp_method, bounds_error=False, fill_value=np.NaN
+            sr, gr, interp_method, bounds_error=False, fill_value=np.nan
         )
         sr2b = interpolate.interp1d(
-            sr, b, interp_method, bounds_error=False, fill_value=np.NaN
+            sr, b, interp_method, bounds_error=False, fill_value=np.nan
         )
 
         gr2look = interpolate.interp1d(
-            gr, theta_l, interp_method, bounds_error=False, fill_value=np.NaN
+            gr, theta_l, interp_method, bounds_error=False, fill_value=np.nan
         )
         gr2inc = interpolate.interp1d(
-            gr, theta_i, interp_method, bounds_error=False, fill_value=np.NaN
+            gr, theta_i, interp_method, bounds_error=False, fill_value=np.nan
         )
         gr2sr = interpolate.interp1d(
-            gr, sr, interp_method, bounds_error=False, fill_value=np.NaN
+            gr, sr, interp_method, bounds_error=False, fill_value=np.nan
         )
         gr2b = interpolate.interp1d(
-            gr, b, interp_method, bounds_error=False, fill_value=np.NaN
+            gr, b, interp_method, bounds_error=False, fill_value=np.nan
         )
         return (
             sr2look,
@@ -500,30 +500,30 @@ def sr_to_geo(slant_range, orbit_alt, r_planet=const.r_earth, gm_planet=const.gm
     theta_l_interp = np.where(
         val_mask,
         interpolate.interp1d(
-            sr, theta_l, "linear", bounds_error=False, fill_value=np.NaN
+            sr, theta_l, "linear", bounds_error=False, fill_value=np.nan
         )(slant_range),
-        np.NaN,
+        np.nan,
     )
     theta_i_interp = np.where(
         val_mask,
         interpolate.interp1d(
-            sr, theta_i, "linear", bounds_error=False, fill_value=np.NaN
+            sr, theta_i, "linear", bounds_error=False, fill_value=np.nan
         )(slant_range),
-        np.NaN,
+        np.nan,
     )
     gr_interp = np.where(
         val_mask,
-        interpolate.interp1d(sr, gr, "linear", bounds_error=False, fill_value=np.NaN)(
+        interpolate.interp1d(sr, gr, "linear", bounds_error=False, fill_value=np.nan)(
             slant_range
         ),
-        np.NaN,
+        np.nan,
     )
     b_interp = np.where(
         val_mask,
-        interpolate.interp1d(sr, b, "linear", bounds_error=False, fill_value=np.NaN)(
+        interpolate.interp1d(sr, b, "linear", bounds_error=False, fill_value=np.nan)(
             slant_range
         ),
-        np.NaN,
+        np.nan,
     )
     return gr_interp, theta_i_interp, theta_l_interp, b_interp
 
@@ -561,13 +561,13 @@ def gr_to_geo(ground_range, orbit_alt, r_planet=const.r_earth):
 
     # Interpolate look/incidence angles and Slant Range
     theta_l_interp = interpolate.interp1d(
-        gr, theta_l, "linear", bounds_error=False, fill_value=np.NaN
+        gr, theta_l, "linear", bounds_error=False, fill_value=np.nan
     )(ground_range)
     theta_i_interp = interpolate.interp1d(
-        gr, theta_i, "linear", bounds_error=False, fill_value=np.NaN
+        gr, theta_i, "linear", bounds_error=False, fill_value=np.nan
     )(ground_range)
     sr_interp = interpolate.interp1d(
-        gr, sr, "linear", bounds_error=False, fill_value=np.NaN
+        gr, sr, "linear", bounds_error=False, fill_value=np.nan
     )(ground_range)
 
     return sr_interp, theta_i_interp, theta_l_interp
@@ -1025,14 +1025,14 @@ def pt_get_intersection_ellipsoid(position, direction, ellipsoid=None):
         )
 
     # Solve quadratic equation to get intersection. Negative values of radicand
-    # result in 'NaN'.
+    # result in 'nan'.
     solution_1 = (-bf + np.sqrt(radicand)) / (2.0 * af)
     solution_2 = (-bf - np.sqrt(radicand)) / (2.0 * af)
 
     # Negative solutions appear if there is an intersection in the
     # backward direction.
-    # They are excluded by setting the solution to 'NaN'.
-    # Set negative solutions to NaN before picking the minimum root as
+    # They are excluded by setting the solution to 'nan'.
+    # Set negative solutions to nan before picking the minimum root as
     # the solution
     index_negative_1 = np.where(solution_1 < 0.0)
     index_negative_2 = np.where(solution_2 < 0.0)
