@@ -101,7 +101,7 @@ def read_FormationEvents(parfile=None, test=False, load_primary=False):
         domega0 = -1200
         # np.degrees(1200 / (constants.r_earth + 740e3))
         domega = np.zeros(t.shape, dtype=float)
-        domega[:] = np.NaN
+        domega[:] = np.nan
         domega[0] = domega0
         dai = np.array([-200, -300, -800, -1200, 1200, 1200])
         maintain_phi = np.ones(t.shape, dtype=bool)
