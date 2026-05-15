@@ -1227,6 +1227,7 @@ class pattern:
         squint_rad=None,
         use_ne=False,
         steer_rad=None,
+        squint_el_rad=None,
     ):
         """Returns normalized pattern for (elevation, azimuth)
 
@@ -1245,6 +1246,8 @@ class pattern:
             stack of patterns with different squints, or
             to compute the pattern seen by a target in
             TOPS or Spotlight mode (Default value = None)
+        squint_el_rad:
+            overides full pattern squint.
         steer_rad :
             overrides init el0, behaves like squint_rad, but in elevation.
             we want this to do SCORE and things like that (Default value = None)
@@ -1258,7 +1261,7 @@ class pattern:
 
         """
         az, xaz = self.azimuth(
-            u, field=field, squint_rad=squint_rad, use_ne=use_ne
+            u, field=field, squint_rad=squint_rad, use_ne=use_ne, squint_el_rad=squint_el_rad
         )
         el, xel = self.elevation(
             v, field=field, use_ne=use_ne, steer_rad=steer_rad
