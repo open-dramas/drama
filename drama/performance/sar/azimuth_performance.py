@@ -560,6 +560,16 @@ def calc_aasr(
         dau = conf.formation_primary.dau[0]
     else:
         dau = 0
+    try:
+        syncerr_cnf = getattr(conf,"sync_errors")
+        if syncerr_cnf.rx_steering_error:
+            info.msg("Receiver steering error enabled", 1)
+            steering_dt = syncerr_cnf.coarse_time_sync_error
+        else:
+            steering_dt = 0
+    except:
+        steering_dt = 0
+
     ghist = GeoHistory(
         conf,
         tilt=txcnf.tilt,
@@ -711,9 +721,11 @@ def calc_aasr(
         squint = steering_rate * (tv - t_in_b) + squint0[swth]
         if rxcnf.az_steer:
             sesame_squint = steering_rate_r * (tv - t_in_b) + squint0[swth]
+            sesame_el_squint = steering_rate_r * (tv - t_in_b - steering_dt) + squint0[swth]
         else:
             sesame_squint = None
-        if hasattr(rxcnf, "DBF"):
+            sesame_el_squint = None
+        if hasattr(rxcnf, " "):
             if rxcnf.DBF:
                 # Simplest Doppler dependent DBF
                 sesame_squint = np.copy(u_b)
@@ -780,6 +792,7 @@ def calc_aasr(
             u_b,
             grid=False,
             squint_rad=sesame_squint,
+            squint_el_rad=sesame_el_squint,
             steer_rad=score_steer,
         )
         # Ambiguous patterns
@@ -802,6 +815,7 @@ def calc_aasr(
             u_b_amb,
             grid=False,
             squint_rad=sesame_squint,
+            squint_el_rad=sesame_el_squint,
             steer_rad=score_steer,
         )
 
