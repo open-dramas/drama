@@ -287,7 +287,7 @@ def db2lin(data, amplitude=False):
     data :
         Input data
     amplitude : bool
-        Input is amplitude :math:`20\log{x}` or power :math:`10\log{x}` (Default value = False)
+        Input is amplitude :math:`20 log{x}` or power :math:`10 log{x}` (Default value = False)
 
     Returns
     -------
