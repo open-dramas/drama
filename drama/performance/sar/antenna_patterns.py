@@ -160,7 +160,7 @@ def phased_array(
     field=False,
     beamwidth=None,
     sin_squint=0,
-    sin_squint_el = None
+    sin_squint_el = None,
     use_ne=False,
     el_pattern=None
 ):
