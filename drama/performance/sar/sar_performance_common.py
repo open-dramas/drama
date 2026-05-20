@@ -213,7 +213,8 @@ def define_tx_ant(conf, txname, modename, swth, la_v, Tanalysis, info):
     return tx_ant
 
 
-def define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysis, info):
+def define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysis, info,
+                  v_b0=None):
     """Creates the tx antenna pattern object
 
     Args:
@@ -290,10 +291,12 @@ def define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysi
     else:
         elevation_spacing = 1
     if bistatic:
-        # FIX-ME
-        rx_el0 = (
-            0
-        )  # because we do optimal pointing, which is not totally fair for burst modes
+        if v_b0 is None:
+            rx_el0 = (
+                0
+            )  # because we do optimal pointing, which is not totally fair for burst modes
+        else:
+            rx_el0 = np.degrees(v_b0)
     else:
         rx_el0 = np.degrees(np.mean(la_v)) - txcnf.tilt
 

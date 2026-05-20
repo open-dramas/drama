@@ -547,6 +547,7 @@ def calc_aasr(
     if az_sampling is None:
         az_sampling = PRF
     inc_range = incs[swth]
+    inc_range_full = [incs[0, 0],incs[-1, 1]]
     inc_v = np.linspace(incs[swth, 0], incs[swth, 1])
     la_v = geo.inc_to_look(np.radians(inc_v), conf.orbit.Horb, r_planet=r_planet)
     inc_ve = np.linspace(incs[swth, 0] - inc_range[0] + 0.1, incs[swth, 1] + 1)
@@ -577,9 +578,9 @@ def calc_aasr(
         latitude=10,
         bistatic=bistatic,
         dau=dau,
-        inc_range=inc_range + np.array([-3, 3]),
+        inc_range=inc_range_full + np.array([-3, 3]), #_full + np.array([-3, 3]),
         verbosity=verbosity,
-        n_la_pts=400,
+        n_la_pts=800,
         r_planet=r_planet,
         gm_planet=gm_planet,
         aei=aei,
@@ -599,9 +600,15 @@ def calc_aasr(
         tx_ant = define_tx_ant(conf, txname, modename, swth, la_v, Tanalysis, info)
     else:
         info.msg("calc_aasr: using supplied tx pattern")
+    # PLD 20260520
+    # Determine mean elevation of rx
+    if bistatic:
+        v_b0 = np.mean(ghist.t2v_b_spl(la_v, 0))
+        info.msg("Mean elevation of receiver: %f deg" % np.degrees(v_b0), 3)
 
     if rx_ant is None:
-        rx_ant = define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysis, info)
+        rx_ant = define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysis, info,
+                               v_b0=v_b0 if bistatic else None)
     else:
         print("calc_aasr: using supplied rx pattern")
 
@@ -1174,6 +1181,7 @@ def calc_nesz(
     if az_sampling is None:
         az_sampling = PRF
     inc_range = incs[swth]
+    inc_range_full = [incs[0, 0],incs[-1, 1]]
     time_bandwidth = tau_p[swth] * bw_p[swth]
     info.msg("Time bandwidth: %3.2f" % time_bandwidth)
     inc_v = np.linspace(incs[swth, 0], incs[swth, 1])
@@ -1200,6 +1208,15 @@ def calc_nesz(
     else:
         dau = 0
 
+    try:
+        syncerr_cnf = getattr(conf,"sync_errors")
+        if syncerr_cnf.rx_steering_error:
+            info.msg("Receiver steering error enabled", 1)
+            steering_dt = syncerr_cnf.coarse_time_sync_error
+        else:
+            steering_dt = 0
+    except:
+        steering_dt = 0
         
     ghist = GeoHistory(
         conf,
@@ -1208,9 +1225,9 @@ def calc_nesz(
         latitude=10,
         bistatic=bistatic,
         dau=dau,
-        inc_range=inc_range + np.array([-3, 3]),
+        inc_range=inc_range_full + np.array([-3, 3]),
         verbosity=verbosity,
-        n_la_pts=400,
+        n_la_pts=800,
         r_planet=r_planet,
         gm_planet=gm_planet,
         aei=aei,
@@ -1227,11 +1244,15 @@ def calc_nesz(
         tx_ant = define_tx_ant(conf, txname, modename, swth, la_v, Tanalysis, info)
     else:
         info.msg("calc_aasr: using supplied tx pattern")
+    if bistatic:
+        v_b0 = np.mean(ghist.t2v_b_spl(la_v, 0))
+        info.msg("Mean elevation of receiver: %f deg" % np.degrees(v_b0), 3)
 
     if rx_ant is None:
-        rx_ant = define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysis, info)
+        rx_ant = define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysis, info,
+                               v_b0=v_b0 if bistatic else None)
     else:
-        print("calc_aasr: using supplied rx pattern")
+        print("calc_nesz: using supplied rx pattern")
     
     
 
@@ -1308,6 +1329,12 @@ def calc_nesz(
         squint = steering_rate * (tv - t_in_b) + squint0[swth]
         if rxcnf.az_steer:
             sesame_squint = steering_rate_r * (tv - t_in_b) + squint0[swth]
+            sesame_el_squint = steering_rate_r * (tv - t_in_b - steering_dt) + squint0[swth]
+        else:
+            sesame_squint = None
+            sesame_el_squint = None        
+        if rxcnf.az_steer:
+            sesame_squint = steering_rate_r * (tv - t_in_b) + squint0[swth]
         else:
             sesame_squint = None
         if hasattr(rxcnf, "DBF"):
@@ -1352,6 +1379,7 @@ def calc_nesz(
             u_b,
             grid=False,
             squint_rad=sesame_squint,
+            squint_el_rad=sesame_el_squint,
             steer_rad=score_steer,
         )
 
