@@ -310,7 +310,7 @@ def phased_spacedarray(
     
     shp_res = sina_s.shape
     sina_s = sina_s.reshape((sina_s.size, 1))
-    sina_s_el = sina_s_el.reshape((sina_s_el.size, 1))
+    # sina_s_el = sina_s_el.reshape((sina_s_el.size, 1))
     # sina = sina.flatten()
     if el_pattern is None:
         elpat = sinc_bp(sina, L, f0, field=True, use_ne=use_ne)
@@ -1103,6 +1103,8 @@ class pattern:
             squint = squint_rad
         if squint_el_rad is None:
             squint_el = squint  
+        else:
+            squint_el = squint_el_rad
         pat_norm = 1
         wa_used = self.wa
         if type(self.element_pattern) == pattern:

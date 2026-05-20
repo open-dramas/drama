@@ -725,7 +725,7 @@ def calc_aasr(
         else:
             sesame_squint = None
             sesame_el_squint = None
-        if hasattr(rxcnf, " "):
+        if hasattr(rxcnf, "DBF"):
             if rxcnf.DBF:
                 # Simplest Doppler dependent DBF
                 sesame_squint = np.copy(u_b)
