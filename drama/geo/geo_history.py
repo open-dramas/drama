@@ -339,8 +339,11 @@ class GeoHistory(object):
         if ant_ref:
             look = look + self.tilt
         if look.size == 1:
-            look_ind = np.argmin(np.abs(look - self._la_vector))
-            t = self._u2t[look_ind](u)
+            look_ind_0, look_ind_1, wl0, wl1 = self._look_angle_interp_indices(look)
+            t = (
+                self._u2t[look_ind_0.item()](u) * wl0
+                + self._u2t[look_ind_1.item()](u) * wl1
+            )
             # if self.bistatic:
             # u_b = self.t2u_spl.ev(look, t)
             # v_b = self.t2v_spl.ev(look, t)
@@ -349,17 +352,40 @@ class GeoHistory(object):
             # if self.bistatic:
             # u_b = np.zeros_like(u)
             # v_b = np.zeros_like(u)
+            look_ind_0, look_ind_1, wl0, wl1 = self._look_angle_interp_indices(look)
             for i_look in range(look.size):
-                look_ind = np.argmin(np.abs(look[i_look] - self._la_vector))
                 if u.ndim == 1:
                     u_ = u
                 else:
                     u_ = u[i_look]
-                tt = self._u2t[look_ind](u_)
+                tt = (
+                    wl0[i_look] * self._u2t[look_ind_0[i_look]](u_)
+                    + wl1[i_look] * self._u2t[look_ind_1[i_look]](u_)
+                )
                 t[i_look, :] = tt
         else:
             raise Exception("Wrong dimensions!")
         return t
+
+    def _look_angle_interp_indices(self, look):
+        """Return bracketing look-angle indices and linear weights."""
+        dla = self._la_vector[1] - self._la_vector[0]
+        look_ind = (look - self._la_vector[0]) / dla
+        look_ind_0 = np.floor(look_ind).astype(int)
+        wl1 = look_ind - look_ind_0
+        wl0 = 1 - wl1
+        look_ind_1 = look_ind_0 + 1
+
+        below = look_ind < 0
+        above = look_ind_1 >= self._la_vector.size
+        look_ind_0 = np.where(below, 0, look_ind_0)
+        look_ind_1 = np.where(below, 0, look_ind_1)
+        look_ind_0 = np.where(above, self._la_vector.size - 1, look_ind_0)
+        look_ind_1 = np.where(above, self._la_vector.size - 1, look_ind_1)
+        wl0 = np.where(below | above, 1, wl0)
+        wl1 = np.where(below | above, 0, wl1)
+
+        return look_ind_0, look_ind_1, wl0, wl1
 
     def dudt(self, look_rad, t=0, dt=1):
         """Time derivative of u averaged over certain interval
@@ -426,8 +452,11 @@ class GeoHistory(object):
         wl = cnst.c / f0
         vD = np.array(f_D) * wl / 2
         if look.size == 1:
-            look_ind = np.argmin(np.abs(look - self._la_vector))
-            t = self._v_Dop2t[look_ind](vD)
+            look_ind_0, look_ind_1, wl0, wl1 = self._look_angle_interp_indices(look)
+            t = (
+                self._v_Dop2t[look_ind_0.item()](vD) * wl0
+                + self._v_Dop2t[look_ind_1.item()](vD) * wl1
+            )
             u = self.t2u_spl.ev(look, t)
             v = self.t2v_spl.ev(look, t)
             if self.bistatic:
@@ -440,34 +469,26 @@ class GeoHistory(object):
             if self.bistatic:
                 u_b = np.zeros_like(u)
                 v_b = np.zeros_like(u)
-            _dla = self._la_vector[1] - self._la_vector[0]
-            look_ind = np.round((look - self._la_vector[0]) / _dla).astype(int)
-            look_ind = np.where(look_ind < 0, 0, look_ind)
-            look_ind = np.where(
-                look_ind < self._la_vector.size, look_ind, self._la_vector.size - 1,
-            )
-            look_ind_u, look_ind_indices = np.unique(look_ind, return_inverse=True)
+            look_ind_0, look_ind_1, wl0, wl1 = self._look_angle_interp_indices(look)
 
-            # for i_look in range(look.size):
-            for ind in range(look_ind_u.size):
-                # look_ind = np.argmin(np.abs(look[i_look] - self._la_vector))
-                look_ind = look_ind_u[ind]
-                i_look = np.where(look_ind_indices == ind)[0]
+            for ind in range(look.size):
                 if vD.ndim == 1:
                     vD_ = vD
-                    #print(vD.min())
-                    #print(vD.max())
-                    tt = (self._v_Dop2t[look_ind](vD_)).reshape((1, vD_.size))
+                    t0 = self._v_Dop2t[look_ind_0[ind]](vD_).reshape((1, vD_.size))
+                    t1 = self._v_Dop2t[look_ind_1[ind]](vD_).reshape((1, vD_.size))
+                    tt = wl0[ind] * t0 + wl1[ind] * t1
                 else:
-                    vD_ = vD[i_look]
-                    tt = self._v_Dop2t[look_ind](vD_)
-                t[i_look, :] = tt
-                look_i_look = look[i_look].reshape((i_look.size, 1))
-                u[i_look, :] = self.t2u_spl.ev(look_i_look, tt)
-                v[i_look, :] = self.t2v_spl.ev(look_i_look, tt)
+                    vD_ = vD[ind]
+                    tt = (
+                        wl0[ind] * self._v_Dop2t[look_ind_0[ind]](vD_)
+                        + wl1[ind] * self._v_Dop2t[look_ind_1[ind]](vD_)
+                    )
+                t[ind, :] = tt
+                u[ind, :] = self.t2u_spl.ev(look[ind], tt)
+                v[ind, :] = self.t2v_spl.ev(look[ind], tt)
                 if self.bistatic:
-                    u_b[i_look, :] = self.t2u_b_spl.ev(look_i_look, tt)
-                    v_b[i_look, :] = self.t2v_b_spl.ev(look_i_look, tt)
+                    u_b[ind, :] = self.t2u_b_spl.ev(look[ind], tt)
+                    v_b[ind, :] = self.t2v_b_spl.ev(look[ind], tt)
 
         else:
             raise Exception("Wrong dimensions!")
