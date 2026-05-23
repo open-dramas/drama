@@ -26,6 +26,21 @@ from drama.performance.sar.sar_performance_common import (
 # import drama.performance.sar.antenna_patterns as trpat
 
 
+def _fractional_doppler_mask(dDop, proc_bw):
+    """Fractional overlap of each Doppler sample cell with the processed band."""
+    dDop = np.asarray(dDop)
+    cell_width = np.abs(np.gradient(dDop, axis=-1))
+    eps = np.finfo(float).eps
+    binary_mask = np.where(np.abs(dDop) < proc_bw / 2, 1.0, 0.0)
+    finite_width = cell_width > eps
+
+    cell_min = dDop - cell_width / 2
+    cell_max = dDop + cell_width / 2
+    overlap = np.maximum(
+        0.0, np.minimum(cell_max, proc_bw / 2) - np.maximum(cell_min, -proc_bw / 2)
+    )
+    fractional_mask = overlap / np.maximum(cell_width, eps)
+    return np.where(finite_width, fractional_mask, binary_mask)
 
 
 class AASRdata(object):
@@ -443,7 +458,8 @@ def calc_aasr(
     gm_planet=cnst.gm_earth,
     aei=None,
     ellipsoid=None,
-    orb_type="sunsync"
+    orb_type="sunsync",
+    smooth_doppler_mask=True,
 ):
     """Computes azimuth ambiguities for single-channel systems. The operation
         mode is defined by the steering rates
@@ -483,6 +499,8 @@ def calc_aasr(
         where to save the outputs (Default value = '')
     az_sampling :
         azimuth sampling in calculation. Defaults to PRF
+    smooth_doppler_mask :
+        use fractional edge weights for the processed Doppler band
     making_off :
         make several plots to illustrate ambiguity computation (Default value = False)
     t_span_pattern :
@@ -840,7 +858,10 @@ def calc_aasr(
 
         # Azimuth ambiguity
         dDop = Dop - fdt0
-        mask = np.where(np.abs(dDop) < proc_bw[swth] / 2, 1, 0)
+        if smooth_doppler_mask:
+            mask = _fractional_doppler_mask(dDop, proc_bw[swth])
+        else:
+            mask = np.where(np.abs(dDop) < proc_bw[swth] / 2, 1, 0)
         aasr_tot = np.sum(tw_sumpat_amb * mask, axis=-1) / np.sum(
             tw_pat * mask, axis=-1
         )
@@ -856,7 +877,7 @@ def calc_aasr(
         if proc_tap[swth] != 1:
             c0 = proc_tap[swth]
             rDop = (dDop + proc_bw[swth] / 2) / proc_bw[swth]
-            azwin = (mask * (c0 - (1 - c0) * np.cos(2 * np.pi * rDop))) ** 2
+            azwin = mask * (c0 - (1 - c0) * np.cos(2 * np.pi * rDop)) ** 2
             aasr_tap = np.sum(azwin * aasrt, axis=-1) / np.sum(azwin, axis=-1)
             azwin_rshp = azwin.reshape((tw_pat.shape[0], 1, tw_pat.shape[1]))
             aasr_par_tap = np.sum(aasrt_par * azwin_rshp, axis=-1) / np.sum(
@@ -1087,7 +1108,8 @@ def calc_nesz(
     gm_planet=cnst.gm_earth,
     aei=None,
     ellipsoid=None,
-    orb_type="sunsync"
+    orb_type="sunsync",
+    smooth_doppler_mask=True,
 ):
     """Computes azimuth ambiguities for single-channel systems. The operation
         mode is defined by the steering rates
@@ -1127,6 +1149,8 @@ def calc_nesz(
         where to save the outputs (Default value = '')
     az_sampling :
         azimuth sampling in calculation (Default value = None)
+    smooth_doppler_mask :
+        use fractional edge weights for the processed Doppler band
     verbosity :
         how much output we want to have (Default value = 1)
     bistatic :
@@ -1415,7 +1439,10 @@ def calc_nesz(
         )
 
         dDop = Dop - fdt0
-        mask = np.where(np.abs(dDop) < proc_bw[swth] / 2, 1, 0)
+        if smooth_doppler_mask:
+            mask = _fractional_doppler_mask(dDop, proc_bw[swth])
+        else:
+            mask = np.where(np.abs(dDop) < proc_bw[swth] / 2, 1, 0)
 
         Es = np.sum(A_1 * mask, axis=-1) ** 2
         En = np.sum(cnst.k * rxcnf.T_sys * bw_p[swth] * mask, axis=-1)
