@@ -108,7 +108,7 @@ class GeoHistory(object):
         self.verbosity = verbosity
         self.info = drtls.PrInfo(verbosity, "GeoHistory")
         self.conf = copy.copy(conf)
-        self.conf.orbit.timestep = 1.0
+        self.conf.orbit.timestep = 0.5
         if ext_source:
             print("External source option not implemented")
         self.orbit = SingleOrbit(orb_type=orb_type, conftuple=self.conf, 
@@ -175,7 +175,7 @@ class GeoHistory(object):
         t_orb = time.time()
         if not silent:
             self.info.msg("Time for orbit computation: %f" % (t_orb - t_start), 1)
-        self.timestep = conf.orbit.timestep
+        self.timestep = self.conf.orbit.timestep
         self.inc_near = np.deg2rad(inc_range[0])
         self.inc_far = np.deg2rad(inc_range[1])
         qgeo = geom.QuickRadarGeometry(self.orbit.Horb, r_planet=r_planet)
@@ -187,6 +187,8 @@ class GeoHistory(object):
         self.tilt = np.radians(tilt)
         # look angle vector [deg]
         # start at zero to include transmitter nadir
+        if n_la_pts < 200:
+            n_la_pts = 200
         la_vector = np.linspace(0, self.la_far, n_la_pts)
         if inc_swth is None:
             la_vector_swth = np.array([self.la_near, self.la_far])
