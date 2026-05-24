@@ -667,7 +667,8 @@ def calc_aasr(
     dudt, dudt_r = ghist.dudt(la_v)  # The second element in tuple is for the receiver
     # PLD 7 June 2020
     # Adjusting steering rate of receiver to accont for different du_dt
-    steering_rate_r = np.mean(dudt_r) / np.mean(dudt) * steering_rate
+    companion_steering_factor = np.mean(dudt_r) / np.mean(dudt)
+    steering_rate_r = companion_steering_factor * steering_rate
     info.msg("Steering rates: %f, %f" % (steering_rate, steering_rate_r), 2)
     if t_in_bs is None:
         print(
@@ -745,8 +746,13 @@ def calc_aasr(
         #  Antenna squint will be
         squint = steering_rate * (tv - t_in_b) + squint0[swth]
         if rxcnf.az_steer:
-            sesame_squint = steering_rate_r * (tv - t_in_b) + squint0[swth]
             sesame_el_squint = steering_rate_r * (tv - t_in_b - steering_dt) + squint0[swth]
+            if rxcnf.DBF:
+                # This is done correcting on the ground, so there is no mispointing.
+                sesame_squint = steering_rate_r * (tv - t_in_b) + squint0[swth]
+            else:
+                # Steering is done on-board, so it is the same as for the element!
+                sesame_squint = sesame_el_squint
         else:
             sesame_squint = None
             sesame_el_squint = None
@@ -1352,15 +1358,17 @@ def calc_nesz(
         #  Antenna squint will be
         squint = steering_rate * (tv - t_in_b) + squint0[swth]
         if rxcnf.az_steer:
-            sesame_squint = steering_rate_r * (tv - t_in_b) + squint0[swth]
             sesame_el_squint = steering_rate_r * (tv - t_in_b - steering_dt) + squint0[swth]
+            if rxcnf.DBF:
+                # This is done correcting on the ground, so there is no mispointing.
+                sesame_squint = steering_rate_r * (tv - t_in_b) + squint0[swth] 
+            else:
+                # Steering is done on-board, so it is the same as for the element!
+                sesame_squint = sesame_el_squint
         else:
             sesame_squint = None
             sesame_el_squint = None        
-        if rxcnf.az_steer:
-            sesame_squint = steering_rate_r * (tv - t_in_b) + squint0[swth]
-        else:
-            sesame_squint = None
+
         if hasattr(rxcnf, "DBF"):
             if rxcnf.DBF:
                 # Simplest Doppler dependent DBF
