@@ -283,7 +283,10 @@ class NESZdata(object):
     """A class containing azimuth ambiguity data and some utilities"""
 
     def __init__(
-        self, la_v, inc_v, nesz, nesz_tap, t_in_burst, conf, modename, swth
+        self, la_v, inc_v, nesz, nesz_tap, 
+        sigma02pow, sigma02pow_tap,
+        noise, noise_tap,
+        t_in_burst, conf, modename, swth
     ):
         """
 
@@ -291,6 +294,10 @@ class NESZdata(object):
         :param inc_v: incident angles
         :param nesz: NESZ
         :param nesz_tap: NESZ, considering processing with tapering
+        :param sigma02pow: factor to convert from NRCS to SLC power
+        :param sigma02pow_tap: factor to convert from NRCS to SLC power for tappered processing
+        :param noise: noise power
+        :param noise_tap: noise power with tapered processing
         :param t_in_burst: azimuth positions in burst, expressed as zero Doppler
                            offsets with respect to burst center
         :param conf: radar configuration
@@ -301,6 +308,10 @@ class NESZdata(object):
         self.inc_v = inc_v
         self.nesz = nesz
         self.nesz_tap = nesz_tap
+        self.sigma02pow = sigma02pow
+        self.sigma02pow_tap = sigma02pow_tap
+        self.noise = noise
+        self.noise_tap = noise_tap
         self.t_in_burst = t_in_burst
         self.conf = conf
         self.modename = modename
@@ -315,6 +326,10 @@ class NESZdata(object):
             data.inc_v,
             data.nesz,
             data.nesz_tap,
+            data.sigma02pow,
+            data.sigma02pow_tap,
+            data.noise,
+            data.noise_tap,
             data.t_in_burst,
             data.conf,
             data.modename,
@@ -327,6 +342,10 @@ class NESZdata(object):
         inc_v = []
         nesz = []
         nesz_tap = []
+        sigma02pow = []
+        sigma02pow_tap = []
+        noise = []
+        noise_tap = []
         nfile = len(list)
         modename = []
         swth = []
@@ -336,6 +355,10 @@ class NESZdata(object):
             inc_v.append(data.inc_v)
             nesz.append(data.nesz)
             nesz_tap.append(data.nesz_tap)
+            sigma02pow.append(data.sigma02pow)
+            sigma02pow_tap.append(data.sigma02pow_tap)
+            noise.append(data.noise)
+            noise_tap.append(data.noise_tap)
             # Now we assume that all files have same number of azimuth samples
             t_in_burst = data.t_in_burst
             conf = data.conf
@@ -351,6 +374,10 @@ class NESZdata(object):
         nbrst = t_in_burst.size
         nesz = np.array(nesz)
         nesz_tap = np.array(nesz_tap)
+        sigma02pow = np.array(sigma02pow)
+        sigma02pow_tap = np.array(sigma02pow_tap)
+        noise = np.array(noise)
+        noise_tap = np.array(noise_tap)
         if len(nesz.shape) == 3:
             nesz = (np.transpose(nesz, (1, 0, 2)).reshape((nbrst, la_v.size)))[
                 :, lsort
@@ -358,9 +385,32 @@ class NESZdata(object):
             nesz_tap = (
                 np.transpose(nesz_tap, (1, 0, 2)).reshape((nbrst, la_v.size))
             )[:, lsort]
+            sigma02pow = (
+                np.transpose(sigma02pow, (1, 0, 2)).reshape((nbrst, la_v.size))
+            )[:, lsort]
+            sigma02pow_tap = (
+                np.transpose(sigma02pow_tap, (1, 0, 2)).reshape((nbrst, la_v.size))
+            )[:, lsort]
+            noise = (
+                np.transpose(noise, (1, 0, 2)).reshape((nbrst, la_v.size))
+            )[:, lsort]
+            noise_tap = (
+                np.transpose(noise_tap, (1, 0, 2)).reshape((nbrst, la_v.size))
+            )[:, lsort]
 
         return cls(
-            la_v, inc_v, nesz, nesz_tap, t_in_burst, conf, modename, swth
+            la_v,
+            inc_v,
+            nesz,
+            nesz_tap,
+            sigma02pow,
+            sigma02pow_tap,
+            noise,
+            noise_tap,
+            t_in_burst,
+            conf,
+            modename,
+            swth,
         )
 
     def prf(self):
@@ -1342,6 +1392,10 @@ def calc_nesz(
 
     nesz_out = np.zeros((n_az_pts, la_v.size))
     nesz_tap_out = np.zeros_like(nesz_out)
+    sigma02pow_out = np.zeros_like(nesz_out)
+    sigma02pow_tap_out = np.zeros_like(nesz_out)
+    noise_out = np.zeros_like(nesz_out)
+    noise_tap_out = np.zeros_like(nesz_out)
 
     u = ghist.t2u_spl(la_v, tv)
     v = ghist.t2v_spl(la_v, tv)
@@ -1454,10 +1508,13 @@ def calc_nesz(
         else:
             mask = np.where(np.abs(dDop) < proc_bw[swth] / 2, 1, 0)
 
-        Es = np.sum(A_1 * mask, axis=-1) ** 2
+        Es = np.sum(A_1 * mask, axis=-1) ** 2 
+        sigma02pow = Es * PRF / az_sampling
         En = np.sum(cnst.k * rxcnf.T_sys * bw_p[swth] * mask, axis=-1)
         nesz = trtls.db(En / Es * az_sampling / PRF) + extra_losses
         nesz_out[t_in_b_ind, :] = nesz
+        sigma02pow_out[t_in_b_ind, :] = sigma02pow
+        noise_out[t_in_b_ind, :] = En
 
         if proc_tap[swth] != 1:
             c0 = proc_tap[swth]
@@ -1465,12 +1522,14 @@ def calc_nesz(
             azwin = mask * (c0 - (1 - c0) * np.cos(2 * np.pi * rDop))
             azwin = azwin / tw_pat
             Es = np.sum(azwin * A_1 * mask, axis=-1) ** 2
+            sigma02pow = Es * PRF/az_sampling
             En = np.sum(
                 cnst.k * rxcnf.T_sys * bw_p[swth] * mask * azwin ** 2, axis=-1
             )
             nesz_tap = trtls.db(En / Es * az_sampling / PRF) + extra_losses
             nesz_tap_out[t_in_b_ind, :] = nesz_tap
-
+            sigma02pow_tap_out[t_in_b_ind, :] = sigma02pow
+            noise_tap_out[t_in_b_ind, :] = En
         # Plots
         title = r"%s, sw%i, $\Delta t_{az}$=%4.2f s" % (
             short_name,
@@ -1572,7 +1631,10 @@ def calc_nesz(
             savefile = os.path.join(modedir, name) + "_NESZ_all.png"
             plt.savefig(savefile, bbox_inches="tight")
     return NESZdata(
-        la_v, inc_v, nesz_out, nesz_tap_out, t_in_bs, conf, modename, swth
+        la_v, inc_v, nesz_out, nesz_tap_out,  
+        sigma02pow_out, sigma02pow_tap_out,
+        noise_out, noise_tap_out,
+        t_in_bs, conf, modename, swth
     )
 
 
