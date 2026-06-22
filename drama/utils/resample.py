@@ -367,6 +367,48 @@ def basemap_interp(
 
     return dataout
 
+
+def subpixel_shift(data, frac_offset, axis=0):
+    """Shift data by a fractional amount along a specified axis.
+
+    Parameters
+    ----------
+    data : array_like
+        Input data to be shifted.
+    frac_offset : float
+        Fractional offset along the specified axis.
+    axis : int, optional
+        Axis along which to shift (default is 0).
+
+    Returns
+    -------
+    array_like
+        Shifted data.
+    """
+    if frac_offset == 0:
+        return data
+
+    # Create a copy of the data to avoid modifying the original
+    shifted_data = np.copy(data)
+    shape = data.shape
+    if axis < 0 or axis >= len(shape):
+        raise ValueError("Invalid axis for data with shape {}".format(shape))
+    phase_shift = np.exp(-2j * np.pi * frac_offset * np.fft.fftfreq(shape[axis]))
+    # Perform FFT along the specified axis
+    data_fft = np.fft.fft(shifted_data, axis=axis)  
+    # Apply the phase shift
+    shape_shifter = [1] * len(shape)
+    shape_shifter[axis] = shape[axis]
+    phase_shift = phase_shift.reshape(shape_shifter)
+    data_fft_shifted = data_fft * phase_shift
+    # Inverse FFT to get the shifted data
+    if np.iscomplexobj(data):
+        shifted_data = np.fft.ifft(data_fft_shifted, axis=axis)
+    else:   
+        shifted_data = np.fft.ifft(data_fft_shifted, axis=axis).real
+    #
+    return shifted_data
+
 #%%
 # if __name__ == '__main__':
 #     x = np.linspace(0,2*np.pi,200)

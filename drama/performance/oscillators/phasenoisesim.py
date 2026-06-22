@@ -31,11 +31,11 @@ def phasenoise(T, dt, fpow, coef):
     cf = np.array(coef)
     cf = cf.reshape((fp.size, 1))
     f[0] = 1
-    S = np.sum(np.power(f.reshape((1, nsamp)), fp) * cf, axis=0) * f[1]
+    S = np.sum(np.power(np.abs(f.reshape((1, nsamp))), fp) * cf, axis=0) * f[1]
     S[0] = 0
     f[0] = 0
-    ph = nsamp * np.fft.ifft(np.random.randn(nsamp) * np.sqrt(S))
-    return (np.real(ph), S)
+    ph = nsamp * np.fft.ifft((np.random.randn(nsamp)+1j*np.random.randn(nsamp)) * np.sqrt(S))
+    return (np.real(ph), S,f)
 
 
 def allan_variance(ph, dt, tau):

@@ -41,6 +41,7 @@ from drama.utils.resample import (
     quadresample,
     interp_rat,
     basemap_interp,
+    subpixel_shift,
 )
 
 from drama.utils.coord_trans import rot_matrix

@@ -160,6 +160,7 @@ def phased_array(
     field=False,
     beamwidth=None,
     sin_squint=0,
+    sin_squint_el = None,
     use_ne=False,
     el_pattern=None
 ):
@@ -193,6 +194,9 @@ def phased_array(
          (Default value = None)
     sin_squint :
          (Default value = 0)
+    sin_squint_el :
+            (Default value = None)
+        This is the squint of the element pattern, in case we want to have a different squint for the array and element.
     use_ne :
          (Default value = False)
 
@@ -212,6 +216,11 @@ def phased_array(
         ww = w / N
         # print("No weighting!")
     sina_s = sina - sin_squint
+    if sin_squint_el is None:
+        sin_squint_el = sin_squint
+        sina_s_el = sina_s
+    else:
+        sina_s_el = sina - sin_squint_el
     shp_res = sina_s.shape
     sina_s = sina_s.reshape((sina_s.size, 1))
     if el_pattern is None:
@@ -298,8 +307,10 @@ def phased_spacedarray(
         ww = 1 / N
         # print("No weighting!")
     sina_s = sina - sin_squint
+    
     shp_res = sina_s.shape
     sina_s = sina_s.reshape((sina_s.size, 1))
+    # sina_s_el = sina_s_el.reshape((sina_s_el.size, 1))
     # sina = sina.flatten()
     if el_pattern is None:
         elpat = sinc_bp(sina, L, f0, field=True, use_ne=use_ne)
@@ -1062,7 +1073,8 @@ class pattern:
             xpat = pat * np.abs(self.xpol2cpol)**2
         return pat, xpat
 
-    def azimuth(self, u: npt.NDArray | float, field=True, squint_rad=None, use_ne=False):
+    def azimuth(self, u: npt.NDArray | float, field=True, squint_rad=None, use_ne=False,
+                squint_el_rad=None):
         """Returns azimuth normalized pattern
 
         Parameters
@@ -1078,6 +1090,8 @@ class pattern:
             stack of patterns with different squints, or
             to compute the pattern seen by a target in
             TOPS or Spotlight mode (Default value = None)
+        squint_el_rad :
+            If not None, this squints the element pattern differently than the array pattern.
         use_ne :
             use numexpr to speed up (Default value = False)
 
@@ -1089,6 +1103,10 @@ class pattern:
             squint = self.squint
         else:
             squint = squint_rad
+        if squint_el_rad is None:
+            squint_el = squint  
+        else:
+            squint_el = squint_el_rad
         pat_norm = 1
         wa_used = self.wa
         if type(self.element_pattern) == pattern:
@@ -1100,7 +1118,7 @@ class pattern:
                                                  self.element_pattern.spacing_a,
                                                  field=True,
                                                  beamwidth=self.element_pattern.beamwidth_a,
-                                                 sin_squint=np.sin(squint),
+                                                 sin_squint=np.sin(squint_el),
                                                  use_ne=use_ne)
         elif (type(self.element_pattern) == list
               and self.type_a in ['phased_array' , 'phased_spacedarray']):
@@ -1117,7 +1135,7 @@ class pattern:
                                                  element_pattern.spacing_a,
                                                  field=True,
                                                  beamwidth=element_pattern.beamwidth_a,
-                                                 sin_squint=np.sin(squint),
+                                                 sin_squint=np.sin(squint_el),
                                                  use_ne=use_ne)
                 # In the case of heterogeneous elements we need to consider their different gains
                 # w_rel = np.sqrt(element_pattern.g0**2 / self.g0**2 * len(self.element_pattern))
@@ -1138,7 +1156,7 @@ class pattern:
                                                  element_pattern.spacing_a,
                                                  field=True,
                                                  beamwidth=element_pattern.beamwidth_a,
-                                                 sin_squint=np.sin(squint),
+                                                 sin_squint=np.sin(squint_el),
                                                  use_ne=use_ne)
         else:
             el_pat = None
@@ -1213,6 +1231,7 @@ class pattern:
         squint_rad=None,
         use_ne=False,
         steer_rad=None,
+        squint_el_rad=None,
     ):
         """Returns normalized pattern for (elevation, azimuth)
 
@@ -1231,6 +1250,8 @@ class pattern:
             stack of patterns with different squints, or
             to compute the pattern seen by a target in
             TOPS or Spotlight mode (Default value = None)
+        squint_el_rad:
+            overides full pattern squint.
         steer_rad :
             overrides init el0, behaves like squint_rad, but in elevation.
             we want this to do SCORE and things like that (Default value = None)
@@ -1244,7 +1265,7 @@ class pattern:
 
         """
         az, xaz = self.azimuth(
-            u, field=field, squint_rad=squint_rad, use_ne=use_ne
+            u, field=field, squint_rad=squint_rad, use_ne=use_ne, squint_el_rad=squint_el_rad
         )
         el, xel = self.elevation(
             v, field=field, use_ne=use_ne, steer_rad=steer_rad

@@ -4,14 +4,14 @@ Created on Mon Apr 27 12:48:52 2015
 
 @author: Paco Lopez-Dekker
 """
-from __future__ import absolute_import, division, print_function
+# from __future__ import absolute_import, division, print_function
 import numpy as np
 import scipy as sp
 import drama.utils as utils
 from matplotlib import pyplot as plt
 
 
-def measured2coef(f=None, S_meas=None, floor=-160, type="SAOCOM", alpha=-3):
+def measured2coef(f=None, S_meas=None, floor=-160, type="SAOCOM", alpha=-3, plots=True):
     """
 
     Parameters
@@ -55,8 +55,8 @@ def measured2coef(f=None, S_meas=None, floor=-160, type="SAOCOM", alpha=-3):
     )
     f_p = 10 ** (np.arange(np.log10(f_e.min()), np.log10(f_e.max()), 0.1))
     S_spl = sp.interpolate.interp1d(np.log10(f_e), utils.db(S_m_l), "linear")
-    coef1 = sp.polyfit(f_e, (f_e ** 4) * S_m_l, deg=4, w=f_e ** alpha)
-    coef2 = sp.polyfit(
+    coef1 = np.polyfit(f_e, (f_e ** 4) * S_m_l, deg=4, w=f_e ** alpha)
+    coef2 = np.polyfit(
         f_p,
         (f_p ** 4) * utils.db2lin(S_spl(np.log10(f_p))),
         deg=4,
@@ -64,9 +64,14 @@ def measured2coef(f=None, S_meas=None, floor=-160, type="SAOCOM", alpha=-3):
     )
     coef1_ = np.where(coef1 > 0, coef1, 0)
     coef2_ = np.where(coef2 > 0, coef2, 0)
-    plt.figure()
-    plt.plot(f_e, utils.db(S_m_l), "b--")
-    plt.xscale("log")
-    plt.plot(f_p, utils.db(f_p ** -4 * sp.polyval(coef1_, f_p)), "r")
-    plt.plot(f_p, utils.db(f_p ** -4 * sp.polyval(coef2_, f_p)), "g")
-    return coef2_
+    if plots:
+        plt.figure()
+        plt.plot(f_e, utils.db(S_m_l), "b--")
+        plt.xscale("log")
+        #plt.plot(f_p, utils.db(f_p ** -4 * np.polyval(coef1_, f_p)), "r")
+        plt.plot(f_p, utils.db(f_p ** -4 * np.polyval(coef2_, f_p)), "g")
+        plt.grid(True)
+        plt.xlabel("Frequency (Hz)")
+        plt.ylabel("PSD (dBc/Hz)")
+    fpows = - np.arange(0,np.size(coef2_))
+    return fpows, coef2_

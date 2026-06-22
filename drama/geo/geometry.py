@@ -733,8 +733,16 @@ def eci_to_ecef(
 
 
 def r_eci_to_ecef(epoch: Union[datetime, Iterable[datetime]]) -> R:
-    # Convert the epoch to Greenwich apparent sidereal time.
+    # Convert the epoch to Greenwich apparent sidereal time.  ``gm_st`` may be
+    # returned as a scalar or an array depending on whether ``epoch`` is a
+    # single datetime or an iterable.  ``Rotation.from_euler`` expects the last
+    # dimension of ``angles`` to match the number of axes in ``seq`` (1 for
+    # "z").  When ``gm_st`` is an ``(N,)`` array the backend will complain
+    # unless the array has a trailing singleton dimension.  Add that here so
+    # the call works for both scalar and vector inputs.
     gm_st = Time(epoch).sidereal_time("apparent", "greenwich").radian
+    gm_st = np.atleast_1d(gm_st)[..., np.newaxis]  # shape (...,1)
+
     # The angle is negated because R.from_euler() produces a rotation
     # matrix using the alibi convention but since we want to rotate
     # the axes of the ECI frame we are interested in an alias
@@ -1025,14 +1033,14 @@ def pt_get_intersection_ellipsoid(position, direction, ellipsoid=None):
         )
 
     # Solve quadratic equation to get intersection. Negative values of radicand
-    # result in 'NaN'.
+    # result in 'nan'.
     solution_1 = (-bf + np.sqrt(radicand)) / (2.0 * af)
     solution_2 = (-bf - np.sqrt(radicand)) / (2.0 * af)
 
     # Negative solutions appear if there is an intersection in the
     # backward direction.
-    # They are excluded by setting the solution to 'NaN'.
-    # Set negative solutions to NaN before picking the minimum root as
+    # They are excluded by setting the solution to 'nan'.
+    # Set negative solutions to nan before picking the minimum root as
     # the solution
     index_negative_1 = np.where(solution_1 < 0.0)
     index_negative_2 = np.where(solution_2 < 0.0)
