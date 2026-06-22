@@ -437,28 +437,28 @@ class SingleSwath(keplerian.SingleOrbit):
             self.incident[self.__asc_latind],
             "linear",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self.__dsc_incm2inc = interpolate.interp1d(
             self.master_inc[self.__dsc_latind],
             self.incident[self.__dsc_latind],
             "linear",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self.__asc_incm2north = interpolate.interp1d(
             self.master_inc[self.__asc_latind],
             self.northing[self.__asc_latind],
             "linear",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self.__dsc_incm2north = interpolate.interp1d(
             self.master_inc[self.__dsc_latind],
             self.northing[self.__dsc_latind],
             "linear",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
 
     def inc2slave_inc(self, inc, ascending=True):
@@ -841,42 +841,42 @@ class SingleSwathBistatic(object):
             self.slave_inc[self.__asc_latind],
             "linear",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self.__dsc_incm2incs = interpolate.interp1d(
             self.master_inc[self.__dsc_latind],
             self.slave_inc[self.__dsc_latind],
             "linear",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self.__asc_incm2northm = interpolate.interp1d(
             self.master_inc[self.__asc_latind],
             self.master_northing[self.__asc_latind],
             "linear",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self.__dsc_incm2northm = interpolate.interp1d(
             self.master_inc[self.__dsc_latind],
             self.master_northing[self.__dsc_latind],
             "linear",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self.__asc_incm2norths = interpolate.interp1d(
             self.master_inc[self.__asc_latind],
             self.slave_northing[self.__asc_latind],
             "linear",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self.__dsc_incm2norths = interpolate.interp1d(
             self.master_inc[self.__dsc_latind],
             self.slave_northing[self.__dsc_latind],
             "linear",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
 
     def inc2slave_inc(self, inc, ascending=True):

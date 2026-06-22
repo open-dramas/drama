@@ -1002,6 +1002,7 @@ class pattern:
               and self.type_e in ['phased_array' , 'phased_spacedarray']):
             el_pat = []
             we_used = w2ww(self.Ne, 1)
+            
             for element_pattern in self.element_pattern:
                 el_pat_ = element_pattern.func_e(v - sin_steer_rad,
                                                  element_pattern.Le,
@@ -1016,6 +1017,7 @@ class pattern:
                 #print(w_rel)
                 #print(el_pat_.max())
                 el_pat.append(w_rel * el_pat_)
+           
         elif type(self.element_pattern) == list:
                 # Here we assume that the elevation patterns are al the same because
                 # we do not have an array in elevation, this could change in the future

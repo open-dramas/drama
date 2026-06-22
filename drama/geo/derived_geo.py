@@ -123,70 +123,70 @@ class BistaticRadarGeometry(object):
             self.dr_b[self.__asc_latind],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._asc_incm2ddot_r_b = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.ddr_b[self.__asc_latind],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._asc_incm2sgrad_r_b_x = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.sgrad_r_b[self.__asc_latind, :, 0],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._asc_incm2sgrad_r_b_y = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.sgrad_r_b[self.__asc_latind, :, 1],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._asc_incm2sgrad_dr_b_x = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.sgrad_dr_b[self.__asc_latind, :, 0],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._asc_incm2sgrad_dr_b_y = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.sgrad_dr_b[self.__asc_latind, :, 1],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._asc_incm2inc_me = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.inc_me[self.__asc_latind, :],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._asc_incm2k_scaling_me = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.k_scaling_me[self.__asc_latind, :],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._asc_incm2r_n_t = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.r_n_t[self.__asc_latind, :],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._asc_incm2r_n_r = interpolate.interp1d(
             self.swth_t.master_inc[self.__asc_latind],
             self.r_n_r[self.__asc_latind, :],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         # Descending
         self._dsc_incm2dot_r_b = interpolate.interp1d(
@@ -194,70 +194,70 @@ class BistaticRadarGeometry(object):
             self.dr_b[self.__dsc_latind],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._dsc_incm2ddot_r_b = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.ddr_b[self.__dsc_latind],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._dsc_incm2sgrad_r_b_x = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.sgrad_r_b[self.__dsc_latind, :, 0],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._dsc_incm2sgrad_r_b_y = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.sgrad_r_b[self.__dsc_latind, :, 1],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._dsc_incm2sgrad_dr_b_x = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.sgrad_dr_b[self.__dsc_latind, :, 0],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._dsc_incm2sgrad_dr_b_y = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.sgrad_dr_b[self.__dsc_latind, :, 1],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._dsc_incm2inc_me = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.inc_me[self.__dsc_latind, :],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._dsc_incm2k_scaling_me = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.k_scaling_me[self.__dsc_latind, :],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._dsc_incm2r_n_t = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.r_n_t[self.__dsc_latind, :],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
         self._dsc_incm2r_n_r = interpolate.interp1d(
             self.swth_t.master_inc[self.__dsc_latind],
             self.r_n_r[self.__dsc_latind, :],
             "quadratic",
             bounds_error=False,
-            fill_value=np.NaN,
+            fill_value=np.nan,
         )
 
     def inc2r_t(self, inc, ascending=True):
@@ -652,26 +652,26 @@ class BistaticRadarGeometry(object):
         inc2dfdb = interpolate.interp1d(inc_m, df_dt[:,0],
                                         "quadratic",
                                         bounds_error=False,
-                                        fill_value=np.NaN)
+                                        fill_value=np.nan)
         inc2dtdb = interpolate.interp1d(inc_m, df_dt[:,1],
                                         "quadratic",
                                         bounds_error=False,
-                                        fill_value=np.NaN)
+                                        fill_value=np.nan)
         inc2dkzdb = interpolate.interp1d(inc_m, dkz,
                                          "quadratic",
                                          bounds_error=False,
-                                         fill_value=np.NaN)
+                                         fill_value=np.nan)
         inc2dkz0db = interpolate.interp1d(inc_m, dkdbati[:,2],
                                          "quadratic",
                                          bounds_error=False,
-                                         fill_value=np.NaN)
+                                         fill_value=np.nan)
         # Flat-earth phase
         # Slant range difference before coregistration
         dr = self.r_n_r2[orbind, :] - self.r_n_r[orbind, :]
         inc2dr= interpolate.interp1d(inc_m, dr,
                                          "quadratic",
                                          bounds_error=False,
-                                         fill_value=np.NaN)
+                                         fill_value=np.nan)
         # Now we add range migration in dt
         tau = inc2dtdb(inc)
         dr_rar = inc2dr(inc)

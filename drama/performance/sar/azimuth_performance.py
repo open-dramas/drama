@@ -849,11 +849,17 @@ def calc_aasr(
             #            plt.plot(dDop[25,:], trtls.db(AASRt[25]))
 
         # Plots
-        title = r"%s, sw%i, $\Delta t_{az}$=%4.2f s" % (
-            short_name,
-            swth + 1,
-            t_in_b,
-        )
+        
+        La = getattr(getattr(conf,rxname),'La')
+        Le = getattr(getattr(conf,rxname),'Le')
+        
+        title = rf"{short_name}, sw{swth+1}, $\Delta t_{{az}}$={t_in_b:4.2f} s (La={La}, Le={Le})"
+        # title = r"%s, sw%i, $\Delta t_{az}$=%4.2f s" % (
+        #     short_name,
+        #     swth + 1,
+        #     t_in_b,
+            
+        # )
         modeandswth = "%s_sw%i" % (short_name, swth + 1)
         modedir = os.path.join(savedirr, modeandswth)
         name = "%s_sw%i_dtaz%ims" % (short_name, swth + 1, int(1000 * t_in_b))
@@ -1340,6 +1346,15 @@ def calc_nesz(
             squint_rad=sesame_squint,
             steer_rad=score_steer,
         )
+
+        # for debugging
+        # if np.abs(t_in_b) < 1e-4:
+        #     plt.figure()
+        #     plt.plot(inc_v,trtls.db(np.abs(s1_pat[:,500]) ** 2))
+        #     plt.xlabel('Incidence angle (deg)')
+        #     plt.title(f'S-1 pattern (swath {swth+1})')
+        #     plt.grid('minor')
+        #     plt.show()
 
         if hasattr(rxcnf, "DBF"):
             if rxcnf.DBF:

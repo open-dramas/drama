@@ -435,8 +435,8 @@ class FormationTimeline:
         ndarray
             The effective cross-track baseline.
         """
-        if los is not None and squint is None:
-            raise ValueError("The value of squint must be passed if a los is given to the function.")
+        # if los is not None and squint is None:
+        #     raise ValueError("The value of squint must be passed if a los is given to the function.")
         if squint is not None:
             # In this case we have to consider the LoS and coregistration
             # We calculate the 3-D baseline after coregistration
