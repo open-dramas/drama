@@ -335,7 +335,10 @@ class KeplerianOrbit(object):
         )
 
         # find the epochs that correspond to each Δt in timevec
-        epochs = np.datetime64(self.epoch) + timevec.astype(dtype="timedelta64[s]")
+        epochs = (
+            np.datetime64(self.epoch, "ns")
+            + np.rint(timevec * 1e9).astype("timedelta64[ns]")
+        )
         recf = geo.eci_to_ecef(reci, epochs)
         # account for the rotation of the earth when
         vecf = geo.eci_to_ecef(veci, epochs) - np.cross(

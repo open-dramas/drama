@@ -115,7 +115,7 @@ class GeoHistory(object):
                                  aei=aei, r_planet=r_planet, gm_planet=gm_planet)
 
         # FIXME hard coded
-        npts = int(2 * np.ceil((t_analysis * self.conf.orbit.timestep) / 2))
+        npts = int(2 * np.ceil(t_analysis / (2 * self.conf.orbit.timestep)))
         t = (np.arange(npts) - npts / 2) * self.conf.orbit.timestep
         hnpts = int(npts / 2)
         # Set coordinates of the simulated strip either based on orbit latitude
