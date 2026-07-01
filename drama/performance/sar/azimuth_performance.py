@@ -315,7 +315,7 @@ class NESZdata(object):
         self.t_in_burst = t_in_burst
         self.conf = conf
         self.modename = modename
-        self.swth = swth
+        self.swth = swth 
 
     @classmethod
     def from_file(cls, filename):
