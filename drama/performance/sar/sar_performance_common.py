@@ -416,6 +416,8 @@ def plot_pattern(
     plt.ylabel("G [dB]")
     plt.ylim(-50, 3)
     plt.xlim(-3.1, 3.1)
+    if not t_span is None:
+        plt.xlim(-t_span / 2 + t_bc[lat_ind], t_span / 2 + t_bc[lat_ind])
     # plt.xlim(-t_span / 2 + t_bc[lat_ind], t_span / 2 + t_bc[lat_ind])
     plt.title(title)
     plt.grid(True)
