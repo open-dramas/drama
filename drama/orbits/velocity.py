@@ -4,10 +4,12 @@ orbit.
 import numpy as np
 
 from drama import constants as const
+#from drama.geo.geometry import QuickRadarGeometry
 
 
 def orbit_to_vel(
-    orbit_alt, ground=False, r_planet=const.r_earth, gm_planet=const.gm_earth
+    orbit_alt, ground=False, 
+    r_planet=const.r_earth, gm_planet=const.gm_earth, inc=0
 ):
     """Calculates orbital/ground velocity assuming circular orbit
 
@@ -32,5 +34,8 @@ def orbit_to_vel(
 
     # Convert to ground velocity if needed
     if ground:
+        theta_l = np.arcsin(np.sin(inc) / (r_planet + orbit_alt) * r_planet)
+        theta_e = inc - theta_l
+        v = v * np.cos(theta_e)
         v = r_planet / (r_planet + orbit_alt) * v
     return v
