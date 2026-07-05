@@ -1411,25 +1411,25 @@ if __name__ == '__main__':
                        type_a="phased_array",
                        type_e="phased_array",
                        element_pattern=None,
-                       La=10.0,
+                       La=12.0,
                        Le=1.0,
                        Nel_e=20,
-                       Nel_a=10,
+                       Nel_a=14,
                        we = 0.5)
     pattern2 = pattern(5.4e9,
                        type_a="phased_array",
                        type_e="phased_array",
                        element_pattern=None,
-                       La=10.0,
+                       La=12.0,
                        Le=1.0,
                        Nel_e=20,
-                       Nel_a=10,
+                       Nel_a=14,
                        we = np.hanning(20)*0+1)
     pattern3 = pattern(5.4e9,
                        type_a="phased_spacedarray",
                        type_e="element",
                        element_pattern=[pattern0, patternc, pattern0],
-                       spacing_a=4.5,
+                       spacing_a=10.5,
                        La=5.0,
                        Le=1.0,
                        Nel_e=1,
@@ -1440,7 +1440,7 @@ if __name__ == '__main__':
                        type_a="phased_spacedarray",
                        type_e="element",
                        element_pattern=pattern0,
-                       spacing_a=4.5,
+                       spacing_a=2.5,
                        La=3.15,
                        Le=1.0,
                        Nel_e=1,
@@ -1476,17 +1476,17 @@ if __name__ == '__main__':
     #                    wa=[1, 1, 1])
 
 #%%
-    az = np.linspace(-2,2,1000)
+    az = np.linspace(-5,5,1000)
     u = np.sin(np.deg2rad(az))
-    pattern0.plot_azimuth(u, squint_rad=np.radians(0.25))
+    #pattern1.plot_azimuth(u, squint_rad=np.radians(1))
     # plt.figure()
     # pattern1.plot_azimuth(np.radians(az), squint_rad=np.radians(0.5))
-    pattern2.plot_azimuth(u, squint_rad=np.radians(0.25))
+    #pattern2.plot_azimuth(u, squint_rad=np.radians(0.25))
     #plt.figure()
     pattern3.plot_azimuth(u, squint_rad=np.radians(0.25))
     type(pattern3.element_pattern)
-    pattern4.plot_azimuth(u, squint_rad=0)
-    pattern5.plot_azimuth(u, squint_rad=np.radians(0.25))
+    #pattern4.plot_azimuth(u, squint_rad=0)
+    #pattern5.plot_azimuth(u, squint_rad=np.radians(0.25))
     type(pattern4.element_pattern)
     for patt in [pattern0, pattern2, pattern3, pattern4, pattern5]:
         print(patt.G0)
@@ -1495,7 +1495,7 @@ if __name__ == '__main__':
 #%%
     el = np.linspace(-5,5,1000)
     plt.figure()
-    plt.plot(el, 10*np.log10(np.abs(pattern0.elevation(np.radians(el), field=False))[0]))
+    plt.plot(el, 10*np.log10(np.abs(pattern1.elevation(np.radians(el), field=False))[0]))
     plt.grid(True)
     plt.figure()
     plt.plot(el, 10*np.log10(pattern1.elevation(np.radians(el), field=False)[0]))
