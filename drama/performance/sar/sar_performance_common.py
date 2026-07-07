@@ -467,7 +467,7 @@ def plot_pattern(
         (trtls.db(tw_sumpat_amb[lat_ind][goodf])),
         "r",
         lw=3,
-        label="$\sum G_{2w,a}$ ",
+        label=r"$\sum G_{2w,a}$ ",
     )
 
     plt.legend()
