@@ -144,7 +144,12 @@ class GeoHistory(object):
             )
             # Interpolate orbit centered on user-specified location
             self.r_ecef, self.v_ecef = self.orbit.interp_orbit(t_zd + t)
-            self.v_orb = self.v_ecef[hnpts]
+
+        # Keep Doppler geometry consistent with the position trajectory used
+        # to calculate slant range.
+        self.v_ecef = interpol.CubicSpline(
+            t, self.r_ecef, axis=0).derivative()(t)
+        self.v_orb = np.linalg.norm(self.v_ecef[hnpts])
 
         self.bistatic = bistatic
         if bistatic:
@@ -168,7 +173,10 @@ class GeoHistory(object):
                 self.v_orb_b = np.linalg.norm(self.orbit_b.v_ecef[ref_ind])
             else:
                 self.r_ecef_b, self.v_ecef_b = self.orbit_b.interp_orbit(t_zd + t)
-                self.v_orb_b = self.v_ecef_b[hnpts]
+
+            self.v_ecef_b = interpol.CubicSpline(
+                t, self.r_ecef_b, axis=0).derivative()(t)
+            self.v_orb_b = np.linalg.norm(self.v_ecef_b[hnpts])
 
         ref_ind = int(npts / 2)
         # FIXME: all other formation components ignored for now
