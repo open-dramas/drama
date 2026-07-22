@@ -1,8 +1,10 @@
 import unittest
 from datetime import datetime
+from types import SimpleNamespace
 
 import numpy as np
 from numpy import deg2rad
+from scipy.interpolate import CubicSpline
 
 import drama.orbits.two_body as d_two_body
 import drama.orbits.keplerian as keplerian
@@ -252,3 +254,42 @@ class TestJ2_Kepler(unittest.TestCase):
         np.testing.assert_allclose(
             kep_orbit.veci[-1] / 1e3, v_eci_expected, atol=self.v_eci_atol
         )
+
+
+class TestSingleOrbitConsistency(unittest.TestCase):
+    def setUp(self):
+        self.conf = SimpleNamespace(
+            orbit=SimpleNamespace(
+                days_cycle=12,
+                orbits_nbr=175,
+                omega_p=90.0,
+                asc_node=0.0,
+                epoch="2021-01-01T00:00:00.000000Z",
+                mean_anomaly=0.0,
+                timestep=10.0,
+            )
+        )
+
+    def assert_ecef_velocity_matches_position_derivative(self, orbit, atol=0.1):
+        v_from_position = CubicSpline(
+            orbit.timevec, orbit.r_ecef, axis=0
+        ).derivative()(orbit.timevec)
+
+        np.testing.assert_allclose(
+            orbit.v_ecef,
+            v_from_position,
+            atol=atol,
+            err_msg=(
+                "SingleOrbit.v_ecef should be consistent with the time "
+                "derivative of SingleOrbit.r_ecef"
+            ),
+        )
+
+    def test_ecef_velocity_matches_position_derivative(self):
+        orbit = keplerian.SingleOrbit(conftuple=self.conf, orb_type="sunsync")
+
+        self.assert_ecef_velocity_matches_position_derivative(orbit)
+
+        for track_direction in ["ascending", "descending"]:
+            orbit.track_direction = track_direction
+            self.assert_ecef_velocity_matches_position_derivative(orbit)
