@@ -293,3 +293,66 @@ class TestSingleOrbitConsistency(unittest.TestCase):
         for track_direction in ["ascending", "descending"]:
             orbit.track_direction = track_direction
             self.assert_ecef_velocity_matches_position_derivative(orbit)
+
+
+class TestKeplerianOrbitConsistency(unittest.TestCase):
+    def setUp(self):
+        self.a = 7073.8962e3
+        self.e = 0.000136
+        self.i = 98.181
+        self.arg_p = 83.1844
+        self.raan = 45.8182
+        true_anomaly = np.deg2rad(276.9353)
+        self.mean_anomaly = d_two_body.true_anomaly_to_mean(self.e, true_anomaly)
+
+    def test_eci_velocity_matches_position_derivative(self):
+        orbit = keplerian.KeplerianOrbit(
+            self.e,
+            self.a,
+            self.i,
+            self.arg_p,
+            asc_node=self.raan,
+            mean_anomaly=self.mean_anomaly,
+            interval=4 * 3600,
+            timestep=10,
+        )
+
+        v_from_position = CubicSpline(
+            orbit.timevec, orbit.reci, axis=0
+        ).derivative()(orbit.timevec)
+
+        np.testing.assert_allclose(
+            orbit.veci,
+            v_from_position,
+            atol=0.1,
+            err_msg=(
+                "KeplerianOrbit.veci should be consistent with the time "
+                "derivative of KeplerianOrbit.reci"
+            ),
+        )
+
+    def test_ecef_velocity_matches_position_derivative(self):
+        orbit = keplerian.KeplerianOrbit(
+            self.e,
+            self.a,
+            self.i,
+            self.arg_p,
+            asc_node=self.raan,
+            mean_anomaly=self.mean_anomaly,
+            interval=4 * 3600,
+            timestep=10,
+        )
+
+        v_from_position = CubicSpline(
+            orbit.timevec, orbit.recf, axis=0
+        ).derivative()(orbit.timevec)
+
+        np.testing.assert_allclose(
+            orbit.vecf,
+            v_from_position,
+            atol=0.1,
+            err_msg=(
+                "KeplerianOrbit.vecf should be consistent with the time "
+                "derivative of KeplerianOrbit.recf"
+            ),
+        )
