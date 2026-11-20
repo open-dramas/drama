@@ -32,6 +32,38 @@ def raised_cosine(N, alpha):
         return win
 
 
+def taper_gain_factor(w, n, rx=False):
+    """Array gain of a tapered array, relative to a single element.
+
+    Parameters
+    ----------
+    w :
+        element weights (only their magnitude is used, phases only steer the beam)
+    n :
+        number of elements
+    rx : bool
+        True for a receive array, False for a transmit array
+
+    Returns
+    -------
+    float
+        Factor multiplying the element power gain; equal to n for uniform weights.
+
+    For a receive array the noise of each element enters before the weighting, so
+    the SNR gain is (sum|w|)^2 / sum|w|^2, i.e. n times the taper efficiency. For a
+    transmit array with power-limited amplifiers (|w| <= max|w|), the EIRP gain is
+    (sum|w|)^2 / (n max|w|^2): the radiated power fraction times the directivity loss
+    of the taper.
+    """
+    if not isinstance(w, np.ndarray) or np.size(w) == 1:
+        return n
+    wa = np.abs(np.asarray(w)).flatten()
+    wa = wa / np.max(wa)
+    if rx:
+        return np.sum(wa) ** 2 / np.sum(wa ** 2)
+    return np.sum(wa) ** 2 / n
+
+
 def w2ww(n, w):
     """Makes window out of coefficient, if needed.
 
@@ -559,6 +591,7 @@ class pattern:
         steering_rate=0,
         Tanalysis=1,
         verbosity=1,
+        rx=False,
     ):
         """ Initialize pattern class.
 
@@ -624,6 +657,9 @@ class pattern:
             temporal processing window for target geo-history (used for LUT)
         verbosity :
             how much output on consol
+        rx : bool
+            True for a receive antenna. Sets how an amplitude taper reduces the
+            gain (see taper_gain_factor). Defaults to False (transmit).
         sin_angle :
 
         L :
@@ -641,6 +677,7 @@ class pattern:
         -------
         """
         self.info = utls.PrInfo(verbosity, "Pattern")
+        self.rx = rx
         if type_e is None:
             type_e = type_a
         if type_e != "element":
@@ -911,16 +948,9 @@ class pattern:
         """ """
         self.info.msg("Calculating antenna gain", 1)
         if type(self.element_pattern) == pattern:
-            if type(self.wa) == np.ndarray:
-                wa_ = self.wa / np.max(np.abs(self.wa))
-                nae =  np.sum(wa_**2)
-            else:
-                nae = self.Na
-            if type(self.we) == np.ndarray:
-                we_ = self.we / np.max(np.abs(self.we))
-                nee =  np.sum(we_**2)
-            else:
-                nee = self.Ne
+            # Array gain of the taper relative to one element (n for uniform weights)
+            nae = taper_gain_factor(self.wa, self.Na, rx=self.rx)
+            nee = taper_gain_factor(self.we, self.Ne, rx=self.rx)
             self.g0 = np.abs(np.sqrt(nee * nae) * self.element_pattern.g0)
             self.a_eff = np.abs(self.element_pattern.a_eff * nae / self.Na *  nee / self.Ne)
         elif type(self.element_pattern) == list:
@@ -942,8 +972,8 @@ class pattern:
                 #la = np.sum(np.abs(self.wa)) / self.Na * self.La
                 #la_ = np.sum(np.abs(self.wa) ** 2) / self.Na * self.La
                 la = self.La
-                la_eff = np.sum((np.abs(self.wa)/np.abs(self.wa).max())**2) / self.Na
-                #la_eff = np.sum(np.abs(self.wa)) ** 2 /np.sum(np.abs(self.wa)**2) / self.Na
+                # Gain loss of the amplitude taper (1 for uniform weights)
+                la_eff = taper_gain_factor(self.wa, self.Na, rx=self.rx) / self.Na
             elif self.type_a == "phased_spacedarray":
                 la = self.La * self.Na
                 la_eff = 1
@@ -954,10 +984,8 @@ class pattern:
                 #le = np.sum(np.abs(self.we)) / self.Ne * self.Le
                 #le_ = np.sum(np.abs(self.we) ** 2) / self.Ne * self.Le
                 le = self.Le
-                # The product below is because the weighting has been previosly
-                # devided by Ne
-                le_eff = np.sum((np.abs(self.we)/np.abs(self.we).max())**2) / self.Ne
-                #le_eff = np.sum(np.abs(self.we)) ** 2 / np.sum(np.abs(self.we)**2) / self.Ne
+                # Gain loss of the amplitude taper (1 for uniform weights)
+                le_eff = taper_gain_factor(self.we, self.Ne, rx=self.rx) / self.Ne
             elif self.type_e == "phased_spacedarray":
                 le = self.Le * self.Ne
                 le_eff = 1

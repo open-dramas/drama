@@ -338,7 +338,8 @@ def define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysi
                                     spacing_a=spacing_a,
                                     spacing_e=spacing_e,
                                     steering_rate=steering_rates[swth],
-                                    Tanalysis=Tanalysis)
+                                    Tanalysis=Tanalysis,
+                                    rx=True)
                 rel_ant.append(rel_ant_)
         else:
             elcnf = getattr(conf, rxcnf.element_pattern)
@@ -353,7 +354,8 @@ def define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysi
                                 wa=elcnf.wa_rx,
                                 we=elcnf.we_rx,
                                 steering_rate=steering_rates[swth],
-                                Tanalysis=Tanalysis)
+                                Tanalysis=Tanalysis,
+                                rx=True)
     else:
         rel_ant = None
     rx_ant = pattern(
@@ -372,6 +374,7 @@ def define_rx_ant(conf, txname, rxname, modename, swth, bistatic, la_v, Tanalysi
         spacing_a=azimuth_spacing,
         spacing_e=elevation_spacing,
         element_pattern=rel_ant,
+        rx=True,
     )
     return rx_ant
 
